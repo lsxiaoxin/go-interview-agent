@@ -51,8 +51,7 @@ go-interview-agent/
 ├── internal/
 │   ├── document/          # 读取 .md/.txt，并切分成 []*schema.Document
 │   ├── knowledge/         # SimpleRetriever：本地关键词检索 top chunks
-│   ├── llm/               # 后续统一封装 Eino ChatModel 初始化
-│   └── rag/               # 后续串联 检索 -> Prompt -> 大模型回答
+│   └── llm/               # 统一封装 Eino ChatModel 初始化
 ├── plan.md
 ├── go.mod
 └── README.md
@@ -65,7 +64,7 @@ data/uploads/*.md
 -> internal/document 加载并切分
 -> internal/knowledge 按关键词检索 top 3 chunks
 -> internal/rag 后续组装问题和检索结果
--> internal/llm 后续调用 Eino ChatModel
+-> internal/llm 调用 Eino ChatModel
 -> cmd/cli 后续提供命令行交互
 ```
 
