@@ -41,10 +41,30 @@ GoInterviewAgent 是一个用于学习 Agent、RAG 和 Eino 工程实践的 Go �
 go mod tidy
 ```
 
+配置 OpenAI-compatible 模型：
+
+```bash
+export OPENAI_API_KEY="你的 API Key"
+export OPENAI_MODEL="你的模型名"
+export OPENAI_BASE_URL="你的模型接口地址，可选"
+```
+
+先跑通一次大模型调用：
+
+```bash
+go run ./cmd/llm-test
+```
+
+也可以直接把问题作为命令行参数传入：
+
+```bash
+go run ./cmd/llm-test "请用一句话解释 Redis 主从复制"
+```
+
 运行测试：
 
 ```bash
 go test ./...
 ```
 
-当前还没有可运行入口，具体实现路线参考 [plan.md](./plan.md)。
+完整实现路线参考 [plan.md](./plan.md)。
