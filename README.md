@@ -13,6 +13,7 @@ GoInterviewAgent 是一个用于学习 Agent、RAG 和 Eino 工程实践的 Go �
 - 模型连通性检查命令：`cmd/model-check`
 - 本地面试笔记样例：`data/uploads`
 - Markdown / TXT 文档加载与切分模块：`internal/document`
+- 简单关键词检索器：`internal/knowledge`
 - Eino ChatModel 初始化模块：`internal/llm`
 - 项目学习计划：[plan.md](./plan.md)
 
@@ -49,7 +50,7 @@ go-interview-agent/
 │   └── uploads/           # 本地笔记目录，先模拟“上传后的文件”
 ├── internal/
 │   ├── document/          # 读取 .md/.txt，并切分成 []*schema.Document
-│   ├── knowledge/         # 后续放 SimpleRetriever 和知识库管理
+│   ├── knowledge/         # SimpleRetriever：本地关键词检索 top chunks
 │   ├── llm/               # 后续统一封装 Eino ChatModel 初始化
 │   └── rag/               # 后续串联 检索 -> Prompt -> 大模型回答
 ├── plan.md
@@ -63,8 +64,8 @@ go-interview-agent/
 data/uploads/*.md
 -> internal/document 加载并切分
 -> internal/knowledge 按关键词检索 top 3 chunks
--> internal/rag 组装问题和检索结果
--> internal/llm 调用 Eino ChatModel
+-> internal/rag 后续组装问题和检索结果
+-> internal/llm 后续调用 Eino ChatModel
 -> cmd/cli 后续提供命令行交互
 ```
 
@@ -107,6 +108,8 @@ data/uploads/golang.md
 ```
 
 `internal/document` 模块可以读取单个 `.md/.txt` 文件，也可以读取整个目录，并按空行把内容切成适合后续检索的小块。
+
+`internal/knowledge` 模块提供了一个最简单的关键词 Retriever：输入用户问题，按关键词命中数量给 chunk 打分，默认返回分数最高的前 3 个文档。
 
 运行测试：
 
