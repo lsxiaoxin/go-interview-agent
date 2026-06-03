@@ -8,22 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cloudwego/eino-ext/components/model/openai"
+	"go-interview-agent/internal/llm"
+
 	"github.com/cloudwego/eino/schema"
 )
 
 func main() {
-	apiKey := strings.TrimSpace(os.Getenv("OPENAI_API_KEY"))
-	modelName := strings.TrimSpace(os.Getenv("OPENAI_MODEL"))
-	baseURL := strings.TrimSpace(os.Getenv("OPENAI_BASE_URL"))
-
-	if apiKey == "" {
-		log.Fatal("missing OPENAI_API_KEY")
-	}
-	if modelName == "" {
-		log.Fatal("missing OPENAI_MODEL")
-	}
-
 	question := strings.TrimSpace(strings.Join(os.Args[1:], " "))
 	if question == "" {
 		question = "请用一句话解释 Redis 主从复制。"
@@ -32,14 +22,9 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	chatModel, err := openai.NewChatModel(ctx, &openai.ChatModelConfig{
-		APIKey:  apiKey,
-		Model:   modelName,
-		BaseURL: baseURL,
-		Timeout: 60 * time.Second,
-	})
+	chatModel, err := llm.NewChatModelFromEnv(ctx)
 	if err != nil {
-		log.Fatalf("NewChatModel failed: %v", err)
+		log.Fatal(err)
 	}
 
 	resp, err := chatModel.Generate(ctx, []*schema.Message{

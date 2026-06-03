@@ -10,9 +10,10 @@ GoInterviewAgent 是一个用于学习 Agent、RAG 和 Eino 工程实践的 Go �
 
 - Go module 初始化
 - Eino 相关依赖
-- 最小大模型调用命令：`cmd/llm-test`
+- 模型连通性检查命令：`cmd/model-check`
 - 本地面试笔记样例：`data/uploads`
 - Markdown / TXT 文档加载与切分模块：`internal/document`
+- Eino ChatModel 初始化模块：`internal/llm`
 - 项目学习计划：[plan.md](./plan.md)
 
 ## 计划功能
@@ -36,6 +37,39 @@ GoInterviewAgent 是一个用于学习 Agent、RAG 和 Eino 工程实践的 Go �
 - 本地文件存储
 - CLI
 
+## 项目结构
+
+当前先围绕本地文件和关键词检索组织代码，后续再扩展 HTTP 上传、向量检索和更完整的 Agent。
+
+```text
+go-interview-agent/
+├── cmd/
+│   └── model-check/       # 检查 Eino ChatModel 是否能调用大模型
+├── data/
+│   └── uploads/           # 本地笔记目录，先模拟“上传后的文件”
+├── internal/
+│   ├── document/          # 读取 .md/.txt，并切分成 []*schema.Document
+│   ├── knowledge/         # 后续放 SimpleRetriever 和知识库管理
+│   ├── llm/               # 后续统一封装 Eino ChatModel 初始化
+│   └── rag/               # 后续串联 检索 -> Prompt -> 大模型回答
+├── plan.md
+├── go.mod
+└── README.md
+```
+
+第一版代码流向：
+
+```text
+data/uploads/*.md
+-> internal/document 加载并切分
+-> internal/knowledge 按关键词检索 top 3 chunks
+-> internal/rag 组装问题和检索结果
+-> internal/llm 调用 Eino ChatModel
+-> cmd/cli 后续提供命令行交互
+```
+
+现阶段暂不引入向量数据库、HTTP 上传接口、多轮对话或 Agent Tool Calling。
+
 ## 快速开始
 
 确认依赖：
@@ -55,13 +89,13 @@ export OPENAI_BASE_URL="你的模型接口地址，可选"
 先跑通一次大模型调用：
 
 ```bash
-go run ./cmd/llm-test
+go run ./cmd/model-check
 ```
 
 也可以直接把问题作为命令行参数传入：
 
 ```bash
-go run ./cmd/llm-test "请用一句话解释 Redis 主从复制"
+go run ./cmd/model-check "请用一句话解释 Redis 主从复制"
 ```
 
 当前已准备本地笔记样例：
