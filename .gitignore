@@ -15,7 +15,10 @@ coverage.txt
 *.prof
 
 # Local runtime data
-/data/uploads/
+/data/uploads/*
+!/data/uploads/redis.md
+!/data/uploads/mysql.md
+!/data/uploads/golang.md
 /data/chunks.json
 /tmp/
 *.log

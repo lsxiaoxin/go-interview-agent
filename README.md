@@ -10,6 +10,9 @@ GoInterviewAgent 是一个用于学习 Agent、RAG 和 Eino 工程实践的 Go �
 
 - Go module 初始化
 - Eino 相关依赖
+- 最小大模型调用命令：`cmd/llm-test`
+- 本地面试笔记样例：`data/uploads`
+- Markdown / TXT 文档加载与切分模块：`internal/document`
 - 项目学习计划：[plan.md](./plan.md)
 
 ## 计划功能
@@ -60,6 +63,16 @@ go run ./cmd/llm-test
 ```bash
 go run ./cmd/llm-test "请用一句话解释 Redis 主从复制"
 ```
+
+当前已准备本地笔记样例：
+
+```text
+data/uploads/redis.md
+data/uploads/mysql.md
+data/uploads/golang.md
+```
+
+`internal/document` 模块可以读取单个 `.md/.txt` 文件，也可以读取整个目录，并按空行把内容切成适合后续检索的小块。
 
 运行测试：
 
