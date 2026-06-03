@@ -16,6 +16,7 @@ GoInterviewAgent 是一个用于学习 Agent、RAG 和 Eino 工程实践的 Go �
 - 简单关键词检索器：`internal/knowledge`
 - Eino ChatModel 初始化模块：`internal/llm`
 - RAG 问答服务：`internal/rag`
+- 命令行问答入口：`cmd/cli`
 - 项目学习计划：[plan.md](./plan.md)
 
 ## 计划功能
@@ -46,7 +47,8 @@ GoInterviewAgent 是一个用于学习 Agent、RAG 和 Eino 工程实践的 Go �
 ```text
 go-interview-agent/
 ├── cmd/
-│   └── model-check/       # 检查 Eino ChatModel 是否能调用大模型
+│   ├── cli/               # 正式 CLI：加载笔记，检索 chunks，调用大模型回答
+│   └── model-check/       # 可选命令：检查 Eino ChatModel 是否能调用大模型
 ├── data/
 │   └── uploads/           # 本地笔记目录，先模拟“上传后的文件”
 ├── internal/
@@ -67,7 +69,7 @@ data/uploads/*.md
 -> internal/knowledge 按关键词检索 top 3 chunks
 -> internal/rag 组装问题和检索结果
 -> internal/llm 调用 Eino ChatModel
--> cmd/cli 后续提供命令行交互
+-> cmd/cli 提供命令行交互
 ```
 
 现阶段暂不引入向量数据库、HTTP 上传接口、多轮对话或 Agent Tool Calling。
@@ -88,13 +90,25 @@ export OPENAI_MODEL="你的模型名"
 export OPENAI_BASE_URL="你的模型接口地址，可选"
 ```
 
-先跑通一次大模型调用：
+运行 CLI 问答：
+
+```bash
+go run ./cmd/cli
+```
+
+也可以指定笔记目录和检索数量：
+
+```bash
+go run ./cmd/cli -data data/uploads -top-k 3
+```
+
+可选：单独检查一次大模型调用：
 
 ```bash
 go run ./cmd/model-check
 ```
 
-也可以直接把问题作为命令行参数传入：
+`model-check` 也可以直接把问题作为命令行参数传入：
 
 ```bash
 go run ./cmd/model-check "请用一句话解释 Redis 主从复制"
