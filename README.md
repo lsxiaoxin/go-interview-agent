@@ -1,0 +1,50 @@
+# go-interview-agent
+
+GoInterviewAgent 是一个用于学习 Agent、RAG 和 Eino 工程实践的 Go 后端面试知识库助手项目。
+
+项目目标是基于本地 Markdown / TXT 面试笔记，完成一个最小可用的 RAG 闭环：读取笔记、切分文档、检索相关片段、组织 Prompt，并调用大模型生成适合面试表达的回答。
+
+## 当前状态
+
+项目处于初始化阶段，已包含：
+
+- Go module 初始化
+- Eino 相关依赖
+- 项目学习计划：[plan.md](./plan.md)
+
+## 计划功能
+
+第一版优先实现命令行版本：
+
+1. 读取本地 Markdown / TXT 笔记
+2. 将笔记切分成多个 chunk
+3. 使用简单关键词检索相关 chunk
+4. 调用 Eino ChatModel 生成回答
+5. 在 CLI 中输入问题并输出回答
+
+后续再逐步扩展 HTTP API、文件上传、Embedding、向量检索、多轮对话和 Tool Calling。
+
+## 技术栈
+
+- Go
+- CloudWeGo Eino
+- OpenAI-compatible ChatModel
+- Markdown / TXT
+- 本地文件存储
+- CLI
+
+## 快速开始
+
+确认依赖：
+
+```bash
+go mod tidy
+```
+
+运行测试：
+
+```bash
+go test ./...
+```
+
+当前还没有可运行入口，具体实现路线参考 [plan.md](./plan.md)。

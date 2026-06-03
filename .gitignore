@@ -1,0 +1,35 @@
+# Go build artifacts
+/bin/
+/build/
+/dist/
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+
+# Go test and coverage output
+coverage.out
+coverage.txt
+*.coverprofile
+*.prof
+
+# Local runtime data
+/data/uploads/
+/data/chunks.json
+/tmp/
+*.log
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/
+
+# Local agent/tooling state
+.agents/
+.codex/
