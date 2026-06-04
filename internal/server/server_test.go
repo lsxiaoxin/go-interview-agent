@@ -67,6 +67,34 @@ func TestNewRouterRegistersRoutes(t *testing.T) {
 	}
 }
 
+func TestNewRouterHandlesCorsPreflight(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := NewRouter(Config{
+		RAGService: &fakeRAGService{
+			result: &rag.Result{Answer: "ok"},
+		},
+		Retriever: knowledge.NewSimpleRetriever(nil),
+		UploadDir: t.TempDir(),
+	})
+
+	req := httptest.NewRequest(http.MethodOptions, "/ask", nil)
+	req.Header.Set("Origin", "http://localhost:5173")
+	req.Header.Set("Access-Control-Request-Method", http.MethodPost)
+	resp := httptest.NewRecorder()
+
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusNoContent {
+		t.Fatalf("expected status 204, got %d", resp.Code)
+	}
+	if resp.Header().Get("Access-Control-Allow-Origin") != "*" {
+		t.Fatalf("expected CORS allow origin header, got %q", resp.Header().Get("Access-Control-Allow-Origin"))
+	}
+	if resp.Header().Get("Access-Control-Allow-Methods") == "" {
+		t.Fatal("expected CORS allow methods header")
+	}
+}
+
 type fakeRAGService struct {
 	result *rag.Result
 }

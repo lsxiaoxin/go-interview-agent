@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GoInterviewAgent</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <span>Go</span>
+          </div>
+          <div>
+            <h1>GoInterviewAgent</h1>
+            <p>面试知识库助手</p>
+          </div>
+        </div>
+
+        <div class="status-strip" aria-live="polite">
+          <span id="healthDot" class="status-dot status-dot--idle"></span>
+          <span id="healthText">未连接</span>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <aside class="control-pane" aria-label="知识库控制台">
+          <section class="section-block">
+            <div class="section-title">
+              <span class="title-icon">API</span>
+              <h2>后端服务</h2>
+            </div>
+            <label class="field-label" for="apiBaseInput">API 地址</label>
+            <div class="inline-field">
+              <input id="apiBaseInput" type="url" spellcheck="false" autocomplete="off" />
+              <button id="checkHealthButton" class="icon-button" type="button" title="检查连接" aria-label="检查连接">
+                <span aria-hidden="true">↻</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="section-block">
+            <div class="section-title">
+              <span class="title-icon">KB</span>
+              <h2>知识库文件</h2>
+            </div>
+
+            <label id="uploadDropzone" class="upload-zone" for="fileInput">
+              <input id="fileInput" type="file" accept=".md,.txt,text/markdown,text/plain" />
+              <span class="upload-icon" aria-hidden="true">↑</span>
+              <span id="fileNameText" class="upload-name">选择 Markdown/TXT</span>
+              <span id="fileMetaText" class="upload-meta">支持 .md / .txt</span>
+            </label>
+
+            <button id="uploadButton" class="primary-button" type="button" disabled>
+              上传并索引
+            </button>
+
+            <div id="uploadResult" class="result-line" aria-live="polite"></div>
+          </section>
+
+          <section class="section-block metrics">
+            <div class="metric">
+              <span id="lastChunks">0</span>
+              <small>新增 chunks</small>
+            </div>
+            <div class="metric">
+              <span id="lastSources">0</span>
+              <small>本次来源</small>
+            </div>
+          </section>
+        </aside>
+
+        <section class="main-pane" aria-label="问答工作区">
+          <div class="question-panel">
+            <div class="question-head">
+              <div>
+                <h2>面试问答</h2>
+                <p>聚焦 Go、Redis、MySQL、系统设计</p>
+              </div>
+              <button id="clearButton" class="ghost-button" type="button">清空</button>
+            </div>
+
+            <label class="field-label" for="questionInput">问题</label>
+            <textarea
+              id="questionInput"
+              rows="5"
+              placeholder="例如：Redis 主从复制怎么回答？"
+            ></textarea>
+
+            <div class="quick-row" aria-label="常用问题">
+              <button type="button" data-question="Redis 主从复制怎么回答？">Redis 主从复制</button>
+              <button type="button" data-question="MySQL 索引失效有哪些常见场景？">MySQL 索引失效</button>
+              <button type="button" data-question="Go GMP 调度模型怎么讲？">Go GMP</button>
+            </div>
+
+            <div class="action-row">
+              <button id="askButton" class="ask-button" type="button">
+                <span id="askButtonText">生成回答</span>
+                <span class="button-arrow" aria-hidden="true">→</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="answer-panel">
+            <div class="answer-toolbar">
+              <div>
+                <h2>回答</h2>
+                <p id="answerMeta">等待提问</p>
+              </div>
+              <button id="copyButton" class="icon-button" type="button" title="复制回答" aria-label="复制回答" disabled>
+                <span aria-hidden="true">□</span>
+              </button>
+            </div>
+
+            <div id="answerEmpty" class="empty-state">
+              <strong>准备就绪</strong>
+              <span>上传笔记后开始提问</span>
+            </div>
+
+            <article id="answerContent" class="answer-content hidden"></article>
+
+            <div id="sourcesPanel" class="sources-panel hidden">
+              <h3>引用来源</h3>
+              <div id="sourcesList" class="sources-list"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

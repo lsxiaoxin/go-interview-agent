@@ -1,86 +1,90 @@
 # go-interview-agent
 
-GoInterviewAgent 是一个用于学习 Agent、RAG 和 Eino 工程实践的 Go 后端面试知识库助手项目。
+GoInterviewAgent 是一个面向 Go 后端面试复习的 RAG 知识库助手。项目支持导入 Markdown / TXT 面试笔记，后端完成文档切分、关键词检索、Prompt 组织和大模型调用，前端提供独立的上传与问答工作台。
 
-项目目标是基于本地 Markdown / TXT 面试笔记，完成一个最小可用的 RAG 闭环：读取笔记、切分文档、检索相关片段、组织 Prompt，并调用大模型生成适合面试表达的回答。
+当前已经实现前后端分离：
 
-## 当前状态
+- 后端：Go + Gin + CloudWeGo Eino
+- 前端：独立 `front` 静态 SPA
+- 接口：`GET /health`、`POST /upload`、`POST /ask`
+- 知识库：本地 `data/uploads` Markdown / TXT 文件
+- 检索：简单关键词 Retriever
+- 回答：OpenAI-compatible ChatModel
 
-项目处于初始化阶段，已包含：
+## 功能
 
-- Go module 初始化
-- Eino 相关依赖
-- 模型连通性检查命令：`cmd/model-check`
-- 本地面试笔记样例：`data/uploads`
-- Markdown / TXT 文档加载与切分模块：`internal/document`
-- 简单关键词检索器：`internal/knowledge`
-- Eino ChatModel 初始化模块：`internal/llm`
-- RAG 问答服务：`internal/rag`
-- 命令行问答入口：`cmd/cli`
-- Gin 后端入口：`cmd/server`
-- 项目学习计划：[plan.md](./plan.md)
-
-## 计划功能
-
-第一版优先实现命令行版本：
-
-1. 读取本地 Markdown / TXT 笔记
-2. 将笔记切分成多个 chunk
-3. 使用简单关键词检索相关 chunk
-4. 调用 Eino ChatModel 生成回答
-5. 在 CLI 中输入问题并输出回答
-
-后续再逐步扩展 HTTP API、文件上传、Embedding、向量检索、多轮对话和 Tool Calling。
+- 读取本地 Markdown / TXT 面试笔记
+- 将笔记按段落切分为 chunks
+- 根据用户问题检索相关 chunks
+- 调用大模型生成适合面试表达的回答
+- 返回回答引用来源 `sources`
+- 支持 HTTP 上传笔记并立即加入当前进程内检索器
+- 支持独立前端页面进行健康检查、文件上传、提问和来源展示
 
 ## 技术栈
 
+后端：
+
 - Go
+- Gin
 - CloudWeGo Eino
 - OpenAI-compatible ChatModel
 - Markdown / TXT
 - 本地文件存储
-- CLI
+
+前端：
+
+- HTML
+- CSS
+- JavaScript ES Modules
+- Node.js 内置测试框架
+- Python 静态文件服务
 
 ## 项目结构
-
-当前先围绕本地文件和关键词检索组织代码，后续再扩展 HTTP 上传、向量检索和更完整的 Agent。
 
 ```text
 go-interview-agent/
 ├── cmd/
-│   ├── cli/               # 正式 CLI：加载笔记，检索 chunks，调用大模型回答
-│   ├── model-check/       # 可选命令：检查 Eino ChatModel 是否能调用大模型
-│   └── server/            # Gin 后端：提供 /health、/upload 和 /ask
+│   ├── cli/               # CLI 问答入口
+│   ├── model-check/       # 模型连通性检查命令
+│   └── server/            # Gin 后端入口
 ├── data/
-│   └── uploads/           # 本地笔记目录，先模拟“上传后的文件”
+│   └── uploads/           # 本地笔记目录
+├── front/
+│   ├── index.html         # 前端页面
+│   ├── styles.css         # 前端样式
+│   ├── app.js             # 前端交互逻辑
+│   ├── app.test.mjs       # 前端工具函数测试
+│   ├── package.json       # 前端测试与服务脚本
+│   └── README.md          # 前端使用说明
 ├── internal/
-│   ├── document/          # 读取 .md/.txt，并切分成 []*schema.Document
-│   ├── handler/           # HTTP handler，只处理请求和响应
-│   ├── knowledge/         # SimpleRetriever：本地关键词检索 top chunks
-│   ├── llm/               # 统一封装 Eino ChatModel 初始化
-│   ├── rag/               # 检索 chunks，组装 Prompt，并调用大模型
-│   └── server/            # Gin router 注册
+│   ├── document/          # 读取 .md/.txt，并切分成文档 chunks
+│   ├── handler/           # HTTP handler
+│   ├── knowledge/         # SimpleRetriever 关键词检索器
+│   ├── llm/               # Eino ChatModel 初始化
+│   ├── rag/               # RAG 问答流程
+│   └── server/            # Gin router 与 CORS 注册
 ├── plan.md
 ├── go.mod
+├── go.sum
 └── README.md
 ```
 
-第一版代码流向：
+核心流程：
 
 ```text
 data/uploads/*.md
 -> internal/document 加载并切分
--> internal/knowledge 按关键词检索 top 3 chunks
+-> internal/knowledge 按关键词检索 top chunks
 -> internal/rag 组装问题和检索结果
--> internal/llm 调用 Eino ChatModel
--> cmd/cli 提供命令行交互
+-> internal/llm 调用大模型
+-> cmd/server 暴露 HTTP API
+-> front 调用 API 完成上传和问答
 ```
-
-现阶段暂不引入向量数据库、HTTP 上传接口、多轮对话或 Agent Tool Calling。
 
 ## 快速开始
 
-1. 整理依赖：
+1. 整理 Go 依赖：
 
 ```bash
 go mod tidy
@@ -100,40 +104,69 @@ export OPENAI_BASE_URL="你的模型接口地址，可选"
 go run ./cmd/model-check
 ```
 
-4. 运行 CLI 问答：
-
-```bash
-go run ./cmd/cli
-```
-
-默认会读取本地笔记目录：
-
-```text
-data/uploads
-```
-
-也可以指定笔记目录和检索数量：
-
-```bash
-go run ./cmd/cli -data data/uploads -top-k 3
-```
-
-5. 运行 Gin 后端：
+4. 启动后端：
 
 ```bash
 go run ./cmd/server -addr :8080 -data data/uploads -top-k 3
 ```
 
-后端当前提供三个接口：
+5. 启动前端：
+
+```bash
+cd front
+npm run serve
+```
+
+浏览器访问：
+
+```text
+http://localhost:5173
+```
+
+前端默认连接：
+
+```text
+http://localhost:8080
+```
+
+如果后端地址不同，可以在前端页面左侧的 API 地址输入框中修改。
+
+## CLI 问答
+
+也可以直接使用命令行版本：
+
+```bash
+go run ./cmd/cli
+```
+
+默认读取：
+
+```text
+data/uploads
+```
+
+指定笔记目录和检索数量：
+
+```bash
+go run ./cmd/cli -data data/uploads -top-k 3
+```
+
+## HTTP API
+
+健康检查：
 
 ```bash
 curl http://localhost:8080/health
 ```
 
+上传 Markdown / TXT 文件：
+
 ```bash
 curl -X POST http://localhost:8080/upload \
   -F 'file=@data/uploads/redis.md'
 ```
+
+提问：
 
 ```bash
 curl -X POST http://localhost:8080/ask \
@@ -141,34 +174,47 @@ curl -X POST http://localhost:8080/ask \
   -d '{"question":"Redis 主从复制怎么回答？"}'
 ```
 
-如果缺少必要配置，CLI 或后端会提示需要执行类似下面的命令：
+`/ask` 响应格式：
+
+```json
+{
+  "answer": "模型生成的面试回答",
+  "sources": [
+    {
+      "id": "data/uploads/redis.md#chunk-1",
+      "source": "data/uploads/redis.md",
+      "score": 1,
+      "preview": "检索片段预览"
+    }
+  ]
+}
+```
+
+## 测试
+
+运行后端测试：
 
 ```bash
-export OPENAI_API_KEY="your API key"
-export OPENAI_MODEL="your model name"
+go test ./...
 ```
 
-## 真实运行验收
-
-确认环境变量配置完成后，可以用样例笔记做一次验收。
-
-问题：
+运行前端测试：
 
 ```bash
-go run ./cmd/cli
+cd front
+npm test
+node --check app.js
 ```
 
-然后输入：
+已验证的联调流程：
 
-```text
-Redis 主从复制怎么回答？
-```
+- `GET /health` 返回 `{"status":"ok"}`
+- `OPTIONS /ask` 返回 204，并带 CORS 响应头
+- `POST /upload` 可上传 `.md` / `.txt` 并返回 chunks 数量
+- `POST /ask` 返回 answer 和 sources
+- 前端静态页面、JS、CSS 均可通过 `http://localhost:5173` 访问
 
-预期结果：
-
-- answer 应围绕全量同步、增量同步、断线重连、replication id 和 offset 等内容回答。
-- sources 至少应包含 `data/uploads/redis.md`。
-- 如果笔记目录不存在，可以用 `-data` 指定目录；如果目录里没有 `.md/.txt` 文件，CLI 会提示放入 Markdown/TXT 笔记。
+## 示例笔记
 
 当前已准备本地笔记样例：
 
@@ -178,18 +224,28 @@ data/uploads/mysql.md
 data/uploads/golang.md
 ```
 
-`internal/document` 模块可以读取单个 `.md/.txt` 文件，也可以读取整个目录，并按空行把内容切成适合后续检索的小块。
+示例问题：
 
-`internal/knowledge` 模块提供了一个最简单的关键词 Retriever：输入用户问题，按关键词命中数量给 chunk 打分，默认返回分数最高的前 3 个文档。
+```text
+Redis 主从复制怎么回答？
+```
 
-`internal/rag` 模块负责把 Retriever 找到的 chunks 和用户问题组装成 Prompt，再交给 Eino ChatModel 生成回答。
+预期结果：
 
-`cmd/server` 会在启动时读取 `data/uploads`，构建关键词 Retriever 和 RAG 服务，然后通过 Gin 暴露 HTTP API。上传接口支持 `.md` 和 `.txt` 文件，会保存到本地笔记目录并立即加入当前进程内的关键词检索器。
+- answer 围绕全量同步、增量同步、断线重连、replication id 和 offset 等内容回答
+- sources 至少包含 `data/uploads/redis.md`
 
-运行测试：
+## 常见问题
+
+如果缺少模型配置，CLI 或后端会提示配置环境变量：
 
 ```bash
-go test ./...
+export OPENAI_API_KEY="your API key"
+export OPENAI_MODEL="your model name"
 ```
+
+如果前端显示连接失败，先确认后端已经启动，并检查页面左侧 API 地址是否指向后端地址。
+
+如果上传文件失败，确认文件后缀是 `.md` 或 `.txt`。
 
 完整实现路线参考 [plan.md](./plan.md)。
