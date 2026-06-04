@@ -73,6 +73,8 @@ func run(ctx context.Context, addr string, dataDir string, topK int) error {
 
 	router := server.NewRouter(server.Config{
 		RAGService: ragService,
+		Retriever:  retriever,
+		UploadDir:  dataDir,
 	})
 
 	log.Printf("loaded %d chunks from %s", len(docs), dataDir)

@@ -68,6 +68,50 @@ func TestSimpleRetrieverRetrieveReturnsEmptyForBlankQuery(t *testing.T) {
 	}
 }
 
+func TestSimpleRetrieverAddDocuments(t *testing.T) {
+	r := NewSimpleRetriever([]*schema.Document{
+		newTestDoc("redis-replication", "Redis 主从复制"),
+	})
+
+	r.AddDocuments([]*schema.Document{
+		newTestDoc("mysql-index", "MySQL B+ 树索引"),
+	})
+
+	docs := r.Documents()
+	if len(docs) != 2 {
+		t.Fatalf("expected 2 docs, got %d", len(docs))
+	}
+
+	got, err := r.Retrieve(context.Background(), "MySQL")
+	if err != nil {
+		t.Fatalf("Retrieve returned error: %v", err)
+	}
+	if len(got) != 1 || got[0].ID != "mysql-index" {
+		t.Fatalf("unexpected retrieved docs: %#v", got)
+	}
+}
+
+func TestSimpleRetrieverReplaceDocumentsBySource(t *testing.T) {
+	r := NewSimpleRetriever([]*schema.Document{
+		newTestDocWithSource("redis-old", "Redis 旧内容", "redis.md"),
+		newTestDocWithSource("mysql", "MySQL 索引", "mysql.md"),
+	})
+
+	r.ReplaceDocumentsBySource("redis.md", []*schema.Document{
+		newTestDocWithSource("redis-new", "Redis 新内容", "redis.md"),
+	})
+
+	docs := r.Documents()
+	if len(docs) != 2 {
+		t.Fatalf("expected 2 docs, got %d", len(docs))
+	}
+	for _, doc := range docs {
+		if doc.ID == "redis-old" {
+			t.Fatal("old redis document should be removed")
+		}
+	}
+}
+
 func TestTokenizeSplitsPunctuationAndDeduplicates(t *testing.T) {
 	got := tokenize("Redis，Redis 主从复制怎么回答？全量同步、增量同步。")
 	want := []string{"redis", "主从复制怎么回答", "全量同步", "增量同步"}
@@ -78,11 +122,15 @@ func TestTokenizeSplitsPunctuationAndDeduplicates(t *testing.T) {
 }
 
 func newTestDoc(id string, content string) *schema.Document {
+	return newTestDocWithSource(id, content, "test")
+}
+
+func newTestDocWithSource(id string, content string, source string) *schema.Document {
 	return &schema.Document{
 		ID:      id,
 		Content: content,
 		MetaData: map[string]any{
-			"source": "test",
+			"source": source,
 		},
 	}
 }

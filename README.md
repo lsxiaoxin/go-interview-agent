@@ -50,7 +50,7 @@ go-interview-agent/
 ├── cmd/
 │   ├── cli/               # 正式 CLI：加载笔记，检索 chunks，调用大模型回答
 │   ├── model-check/       # 可选命令：检查 Eino ChatModel 是否能调用大模型
-│   └── server/            # Gin 后端：提供 /health 和 /ask
+│   └── server/            # Gin 后端：提供 /health、/upload 和 /ask
 ├── data/
 │   └── uploads/           # 本地笔记目录，先模拟“上传后的文件”
 ├── internal/
@@ -124,10 +124,15 @@ go run ./cmd/cli -data data/uploads -top-k 3
 go run ./cmd/server -addr :8080 -data data/uploads -top-k 3
 ```
 
-后端当前提供两个接口：
+后端当前提供三个接口：
 
 ```bash
 curl http://localhost:8080/health
+```
+
+```bash
+curl -X POST http://localhost:8080/upload \
+  -F 'file=@data/uploads/redis.md'
 ```
 
 ```bash
@@ -179,7 +184,7 @@ data/uploads/golang.md
 
 `internal/rag` 模块负责把 Retriever 找到的 chunks 和用户问题组装成 Prompt，再交给 Eino ChatModel 生成回答。
 
-`cmd/server` 会在启动时读取 `data/uploads`，构建关键词 Retriever 和 RAG 服务，然后通过 Gin 暴露 HTTP API。当前后端版本暂不支持上传文件，新增笔记后需要重启服务重新加载。
+`cmd/server` 会在启动时读取 `data/uploads`，构建关键词 Retriever 和 RAG 服务，然后通过 Gin 暴露 HTTP API。上传接口支持 `.md` 和 `.txt` 文件，会保存到本地笔记目录并立即加入当前进程内的关键词检索器。
 
 运行测试：
 

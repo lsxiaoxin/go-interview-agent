@@ -1,12 +1,16 @@
 package server
 
 import (
+	"bytes"
 	"context"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"go-interview-agent/internal/knowledge"
 	"go-interview-agent/internal/rag"
 
 	"github.com/gin-gonic/gin"
@@ -14,10 +18,13 @@ import (
 
 func TestNewRouterRegistersRoutes(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+	retriever := knowledge.NewSimpleRetriever(nil)
 	router := NewRouter(Config{
 		RAGService: &fakeRAGService{
 			result: &rag.Result{Answer: "ok"},
 		},
+		Retriever: retriever,
+		UploadDir: t.TempDir(),
 	})
 
 	healthReq := httptest.NewRequest(http.MethodGet, "/health", nil)
@@ -33,6 +40,30 @@ func TestNewRouterRegistersRoutes(t *testing.T) {
 	router.ServeHTTP(askResp, askReq)
 	if askResp.Code != http.StatusOK {
 		t.Fatalf("expected ask status 200, got %d", askResp.Code)
+	}
+
+	var uploadBody bytes.Buffer
+	writer := multipart.NewWriter(&uploadBody)
+	part, err := writer.CreateFormFile("file", filepath.Base("redis.md"))
+	if err != nil {
+		t.Fatalf("create form file: %v", err)
+	}
+	if _, err := part.Write([]byte("# Redis\n\nRedis 主从复制。")); err != nil {
+		t.Fatalf("write form file: %v", err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("close multipart writer: %v", err)
+	}
+
+	uploadReq := httptest.NewRequest(http.MethodPost, "/upload", &uploadBody)
+	uploadReq.Header.Set("Content-Type", writer.FormDataContentType())
+	uploadResp := httptest.NewRecorder()
+	router.ServeHTTP(uploadResp, uploadReq)
+	if uploadResp.Code != http.StatusOK {
+		t.Fatalf("expected upload status 200, got %d", uploadResp.Code)
+	}
+	if len(retriever.Documents()) != 1 {
+		t.Fatalf("expected uploaded doc to be indexed, got %d docs", len(retriever.Documents()))
 	}
 }
 
