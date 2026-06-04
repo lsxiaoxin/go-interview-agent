@@ -135,6 +135,87 @@ func TestArkEmbeddingClientReportsHTTPError(t *testing.T) {
 	}
 }
 
+func TestArkEmbeddingClientReportsTransportAndDecodeErrors(t *testing.T) {
+	client, err := NewArkEmbeddingClient(ArkEmbeddingConfig{
+		APIKey:      "test-key",
+		EndpointURL: "https://ark.test/api/v3/embeddings/multimodal",
+		HTTPClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			return nil, io.ErrUnexpectedEOF
+		})},
+	})
+	if err != nil {
+		t.Fatalf("NewArkEmbeddingClient returned error: %v", err)
+	}
+	if _, err := client.EmbedStrings(context.Background(), []string{"text"}); err == nil {
+		t.Fatal("expected transport error")
+	}
+
+	client.httpClient = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return jsonResponse(http.StatusOK, `{bad json`), nil
+	})}
+	if _, err := client.EmbedStrings(context.Background(), []string{"text"}); err == nil {
+		t.Fatal("expected decode error")
+	}
+}
+
+func TestArkEmbeddingClientHandlesEmptyInputAndCanceledContext(t *testing.T) {
+	client, err := NewArkEmbeddingClient(ArkEmbeddingConfig{
+		APIKey:      "test-key",
+		EndpointURL: "https://ark.test/api/v3/embeddings/multimodal",
+	})
+	if err != nil {
+		t.Fatalf("NewArkEmbeddingClient returned error: %v", err)
+	}
+
+	got, err := client.EmbedStrings(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("empty input returned error: %v", err)
+	}
+	if len(got) != 0 {
+		t.Fatalf("expected empty embeddings, got %#v", got)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := client.EmbedStrings(ctx, []string{"text"}); err == nil {
+		t.Fatal("expected canceled context error")
+	}
+}
+
+func TestArkEmbeddingClientReportsAPIErrorPayload(t *testing.T) {
+	httpClient := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return jsonResponse(http.StatusOK, `{"error":{"code":"BadRequest","type":"invalid","message":"bad input"}}`), nil
+	})}
+	client, err := NewArkEmbeddingClient(ArkEmbeddingConfig{
+		APIKey:      "test-key",
+		EndpointURL: "https://ark.test/api/v3/embeddings/multimodal",
+		HTTPClient:  httpClient,
+	})
+	if err != nil {
+		t.Fatalf("NewArkEmbeddingClient returned error: %v", err)
+	}
+
+	_, err = client.EmbedStrings(context.Background(), []string{"text"})
+	if err == nil || !strings.Contains(err.Error(), "BadRequest") || !strings.Contains(err.Error(), "bad input") {
+		t.Fatalf("unexpected API error: %v", err)
+	}
+}
+
+func TestArkErrorMessageFallbacks(t *testing.T) {
+	if got := arkErrorMessage([]byte(`{"code":"Bad","message":"bad input"}`)); got != "Bad: bad input" {
+		t.Fatalf("unexpected coded message: %s", got)
+	}
+	if got := arkErrorMessage([]byte("  plain error  ")); got != "plain error" {
+		t.Fatalf("unexpected plain message: %s", got)
+	}
+	if got := arkErrorMessage([]byte("  ")); got != "empty response body" {
+		t.Fatalf("unexpected empty message: %s", got)
+	}
+	if got := formatArkError(&arkEmbeddingError{}); got != "unknown error" {
+		t.Fatalf("unexpected empty formatted error: %s", got)
+	}
+}
+
 func TestArkEmbeddingClientReportsMissingEmbedding(t *testing.T) {
 	httpClient := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 		return jsonResponse(http.StatusOK, `{"data":[{"index":0}]}`), nil

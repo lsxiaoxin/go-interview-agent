@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -83,6 +84,52 @@ func TestUploadRequiresFileField(t *testing.T) {
 
 	if resp.Code != http.StatusBadRequest {
 		t.Fatalf("expected status 400, got %d", resp.Code)
+	}
+}
+
+func TestUploadReturnsServerErrorWithoutIndexer(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.POST("/upload", NewUploadHandler(t.TempDir(), nil).Upload)
+
+	resp := performUpload(t, router, "redis.md", "Redis 主从复制。")
+
+	if resp.Code != http.StatusInternalServerError {
+		t.Fatalf("expected status 500, got %d", resp.Code)
+	}
+}
+
+func TestUploadRejectsEmptyReadableContent(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.POST("/upload", NewUploadHandler(t.TempDir(), knowledge.NewSimpleRetriever(nil)).Upload)
+
+	resp := performUpload(t, router, "empty.md", "   \n\n  ")
+
+	if resp.Code != http.StatusBadRequest {
+		t.Fatalf("expected status 400, got %d", resp.Code)
+	}
+	if !strings.Contains(resp.Body.String(), "no readable content") {
+		t.Fatalf("unexpected response: %s", resp.Body.String())
+	}
+}
+
+func TestUploadReturnsServerErrorWhenSaveFails(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	uploadDir := filepath.Join(t.TempDir(), "not-a-dir")
+	if err := os.WriteFile(uploadDir, []byte("file"), 0o600); err != nil {
+		t.Fatalf("write upload dir placeholder: %v", err)
+	}
+	router.POST("/upload", NewUploadHandler(uploadDir, knowledge.NewSimpleRetriever(nil)).Upload)
+
+	resp := performUpload(t, router, "redis.md", "Redis 主从复制。")
+
+	if resp.Code != http.StatusInternalServerError {
+		t.Fatalf("expected status 500, got %d", resp.Code)
+	}
+	if !strings.Contains(resp.Body.String(), "save uploaded file") {
+		t.Fatalf("unexpected response: %s", resp.Body.String())
 	}
 }
 

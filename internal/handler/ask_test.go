@@ -84,6 +84,22 @@ func TestAskRejectsBlankQuestion(t *testing.T) {
 	}
 }
 
+func TestAskRejectsInvalidJSON(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.POST("/ask", NewAskHandler(&fakeRAGService{}).Ask)
+
+	req := httptest.NewRequest(http.MethodPost, "/ask", strings.NewReader(`{"question":`))
+	req.Header.Set("Content-Type", "application/json")
+	resp := httptest.NewRecorder()
+
+	router.ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusBadRequest {
+		t.Fatalf("expected status 400, got %d", resp.Code)
+	}
+}
+
 func TestAskReturnsServerError(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
@@ -113,6 +129,25 @@ func TestAskReturnsServerErrorForEmptyResult(t *testing.T) {
 
 	if resp.Code != http.StatusInternalServerError {
 		t.Fatalf("expected status 500, got %d", resp.Code)
+	}
+}
+
+func TestSourceResponseDefaultsAndPreview(t *testing.T) {
+	sources := buildSourceResponses([]*schema.Document{
+		nil,
+		{ID: "doc", Content: "短内容"},
+	})
+	if len(sources) != 1 {
+		t.Fatalf("expected one source, got %d", len(sources))
+	}
+	if sources[0].Source != "unknown" || sources[0].Preview != "短内容" {
+		t.Fatalf("unexpected source response: %#v", sources[0])
+	}
+	if preview("content", 0) != "" {
+		t.Fatal("non-positive preview limit should return empty string")
+	}
+	if preview(" ", 10) != "" {
+		t.Fatal("blank preview content should return empty string")
 	}
 }
 

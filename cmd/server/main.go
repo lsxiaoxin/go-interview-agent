@@ -15,8 +15,20 @@ import (
 	"go-interview-agent/internal/server"
 
 	"github.com/cloudwego/eino/components/embedding"
+	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/components/retriever"
 	"github.com/cloudwego/eino/schema"
+	"github.com/gin-gonic/gin"
+)
+
+var (
+	newChatModelFromEnv = func(ctx context.Context) (model.ToolCallingChatModel, error) {
+		return llm.NewChatModelFromEnv(ctx)
+	}
+	newEmbeddingFromEnv = llm.NewEmbeddingFromEnv
+	runHTTPServer       = func(router *gin.Engine, addr string) error {
+		return router.Run(addr)
+	}
 )
 
 const (
@@ -73,11 +85,11 @@ func run(ctx context.Context, addr string, dataDir string, topK int, retrieverMo
 		return fmt.Errorf("no Markdown/TXT notes found in %q; put .md or .txt files in this directory, or use -data to choose another directory (default: %s)", dataDir, defaultDataDir)
 	}
 
-	chatModel, err := llm.NewChatModelFromEnv(ctx)
+	chatModel, err := newChatModelFromEnv(ctx)
 	if err != nil {
 		return err
 	}
-	embedder, err := llm.NewEmbeddingFromEnv(ctx)
+	embedder, err := newEmbeddingFromEnv(ctx)
 	if err != nil {
 		return err
 	}
@@ -105,7 +117,7 @@ func run(ctx context.Context, addr string, dataDir string, topK int, retrieverMo
 	log.Printf("retriever backend: %s", retrieverMode)
 	log.Printf("agent tool: %s", agent.SearchInterviewNotesToolName)
 	log.Printf("listening on %s", addr)
-	return router.Run(addr)
+	return runHTTPServer(router, addr)
 }
 
 func newRetriever(ctx context.Context, mode string, docs []*schema.Document, embedder embedding.Embedder) (retrieverIndexer, error) {

@@ -6,6 +6,21 @@ import (
 	"testing"
 )
 
+func TestConfigFromEnv(t *testing.T) {
+	t.Setenv("OPENAI_API_KEY", "test-key")
+	t.Setenv("OPENAI_MODEL", "test-model")
+	t.Setenv("OPENAI_BASE_URL", "http://localhost:11434/v1")
+
+	cfg := ConfigFromEnv()
+
+	if cfg.APIKey != "test-key" || cfg.Model != "test-model" || cfg.BaseURL != "http://localhost:11434/v1" {
+		t.Fatalf("unexpected config: %#v", cfg)
+	}
+	if cfg.Timeout <= 0 {
+		t.Fatalf("expected positive timeout, got %v", cfg.Timeout)
+	}
+}
+
 func TestNewChatModelReportsMissingAPIKey(t *testing.T) {
 	_, err := NewChatModel(context.Background(), Config{
 		Model: "test-model",
@@ -30,6 +45,16 @@ func TestNewChatModelReportsMissingModel(t *testing.T) {
 	}
 }
 
+func TestNewChatModelCreatesClientWithValidConfig(t *testing.T) {
+	_, err := NewChatModel(context.Background(), Config{
+		APIKey: "test-key",
+		Model:  "test-model",
+	})
+	if err != nil {
+		t.Fatalf("NewChatModel returned error: %v", err)
+	}
+}
+
 func TestNewEmbeddingReportsMissingAPIKey(t *testing.T) {
 	_, err := NewEmbedding(context.Background(), EmbeddingConfig{
 		Model: "test-embedding-model",
@@ -39,6 +64,30 @@ func TestNewEmbeddingReportsMissingAPIKey(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), `export ARK_API_KEY=`) {
 		t.Fatalf("expected export hint, got %v", err)
+	}
+}
+
+func TestNewEmbeddingReportsCanceledContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := NewEmbedding(ctx, EmbeddingConfig{APIKey: "test-key"})
+	if err == nil {
+		t.Fatal("expected canceled context error")
+	}
+}
+
+func TestNewEmbeddingCreatesClientWithDefaults(t *testing.T) {
+	embedder, err := NewEmbedding(context.Background(), EmbeddingConfig{APIKey: "test-key"})
+	if err != nil {
+		t.Fatalf("NewEmbedding returned error: %v", err)
+	}
+	client, ok := embedder.(*ArkEmbeddingClient)
+	if !ok {
+		t.Fatalf("unexpected embedder type: %T", embedder)
+	}
+	if client.model != defaultArkEmbeddingModel || client.endpointURL != defaultArkEmbeddingEndpoint {
+		t.Fatalf("unexpected default embedding client: %#v", client)
 	}
 }
 
@@ -79,5 +128,32 @@ func TestEmbeddingConfigFromEnvUsesArkAPIKeyBeforeAPR(t *testing.T) {
 	}
 	if cfg.EndpointURL != defaultArkEmbeddingEndpoint {
 		t.Fatalf("unexpected default endpoint: %s", cfg.EndpointURL)
+	}
+}
+
+func TestFromEnvConstructors(t *testing.T) {
+	t.Setenv("OPENAI_API_KEY", "test-key")
+	t.Setenv("OPENAI_MODEL", "test-model")
+	t.Setenv("OPENAI_BASE_URL", "")
+	t.Setenv("ARK_API_KEY", "ark-key")
+	t.Setenv("APR_API_KEY", "")
+	t.Setenv("ARK_EMBEDDING_MODEL", "")
+	t.Setenv("ARK_EMBEDDING_URL", "")
+	t.Setenv("OPENAI_EMBEDDING_MODEL", "")
+
+	if _, err := NewChatModelFromEnv(context.Background()); err != nil {
+		t.Fatalf("NewChatModelFromEnv returned error: %v", err)
+	}
+	if _, err := NewEmbeddingFromEnv(context.Background()); err != nil {
+		t.Fatalf("NewEmbeddingFromEnv returned error: %v", err)
+	}
+}
+
+func TestFirstNonEmpty(t *testing.T) {
+	if got := firstNonEmpty(" ", "\t", "value", "fallback"); got != "value" {
+		t.Fatalf("unexpected first value: %q", got)
+	}
+	if got := firstNonEmpty(" ", ""); got != "" {
+		t.Fatalf("expected empty value, got %q", got)
 	}
 }

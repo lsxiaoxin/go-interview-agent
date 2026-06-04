@@ -16,7 +16,16 @@ import (
 	"go-interview-agent/internal/llm"
 	"go-interview-agent/internal/rag"
 
+	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
+)
+
+var (
+	newChatModelFromEnv = func(ctx context.Context) (model.BaseChatModel, error) {
+		return llm.NewChatModelFromEnv(ctx)
+	}
+	newEmbeddingFromEnv  = llm.NewEmbeddingFromEnv
+	newVectorRetrieverFn = knowledge.NewVectorRetriever
 )
 
 const (
@@ -54,16 +63,16 @@ func run(ctx context.Context, in io.Reader, out io.Writer, dataDir string, topK 
 		return fmt.Errorf("no Markdown/TXT notes found in %q; put .md or .txt files in this directory, or use -data to choose another directory (default: %s)", dataDir, defaultDataDir)
 	}
 
-	chatModel, err := llm.NewChatModelFromEnv(ctx)
+	chatModel, err := newChatModelFromEnv(ctx)
 	if err != nil {
 		return err
 	}
-	embedder, err := llm.NewEmbeddingFromEnv(ctx)
+	embedder, err := newEmbeddingFromEnv(ctx)
 	if err != nil {
 		return err
 	}
 
-	r, err := knowledge.NewVectorRetriever(ctx, docs, embedder)
+	r, err := newVectorRetrieverFn(ctx, docs, embedder)
 	if err != nil {
 		return fmt.Errorf("build vector retriever: %w", err)
 	}
