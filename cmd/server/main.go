@@ -8,10 +8,10 @@ import (
 	"os"
 	"strings"
 
+	"go-interview-agent/internal/agent"
 	"go-interview-agent/internal/document"
 	"go-interview-agent/internal/knowledge"
 	"go-interview-agent/internal/llm"
-	"go-interview-agent/internal/rag"
 	"go-interview-agent/internal/server"
 
 	"github.com/cloudwego/eino/components/embedding"
@@ -86,9 +86,9 @@ func run(ctx context.Context, addr string, dataDir string, topK int, retrieverMo
 	if err != nil {
 		return err
 	}
-	ragService, err := rag.NewService(rag.Config{
-		Retriever: retriever,
+	agentService, err := agent.NewService(ctx, agent.Config{
 		Model:     chatModel,
+		Retriever: retriever,
 		TopK:      topK,
 	})
 	if err != nil {
@@ -96,13 +96,14 @@ func run(ctx context.Context, addr string, dataDir string, topK int, retrieverMo
 	}
 
 	router := server.NewRouter(server.Config{
-		RAGService: ragService,
+		RAGService: agentService,
 		Indexer:    retriever,
 		UploadDir:  dataDir,
 	})
 
 	log.Printf("loaded %d chunks from %s", len(docs), dataDir)
 	log.Printf("retriever backend: %s", retrieverMode)
+	log.Printf("agent tool: %s", agent.SearchInterviewNotesToolName)
 	log.Printf("listening on %s", addr)
 	return router.Run(addr)
 }
