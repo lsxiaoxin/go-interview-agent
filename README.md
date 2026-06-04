@@ -17,6 +17,7 @@ GoInterviewAgent 是一个用于学习 Agent、RAG 和 Eino 工程实践的 Go �
 - Eino ChatModel 初始化模块：`internal/llm`
 - RAG 问答服务：`internal/rag`
 - 命令行问答入口：`cmd/cli`
+- Gin 后端入口：`cmd/server`
 - 项目学习计划：[plan.md](./plan.md)
 
 ## 计划功能
@@ -48,14 +49,17 @@ GoInterviewAgent 是一个用于学习 Agent、RAG 和 Eino 工程实践的 Go �
 go-interview-agent/
 ├── cmd/
 │   ├── cli/               # 正式 CLI：加载笔记，检索 chunks，调用大模型回答
-│   └── model-check/       # 可选命令：检查 Eino ChatModel 是否能调用大模型
+│   ├── model-check/       # 可选命令：检查 Eino ChatModel 是否能调用大模型
+│   └── server/            # Gin 后端：提供 /health 和 /ask
 ├── data/
 │   └── uploads/           # 本地笔记目录，先模拟“上传后的文件”
 ├── internal/
 │   ├── document/          # 读取 .md/.txt，并切分成 []*schema.Document
+│   ├── handler/           # HTTP handler，只处理请求和响应
 │   ├── knowledge/         # SimpleRetriever：本地关键词检索 top chunks
 │   ├── llm/               # 统一封装 Eino ChatModel 初始化
-│   └── rag/               # 检索 chunks，组装 Prompt，并调用大模型
+│   ├── rag/               # 检索 chunks，组装 Prompt，并调用大模型
+│   └── server/            # Gin router 注册
 ├── plan.md
 ├── go.mod
 └── README.md
@@ -114,7 +118,25 @@ data/uploads
 go run ./cmd/cli -data data/uploads -top-k 3
 ```
 
-如果缺少必要配置，CLI 会提示需要执行类似下面的命令：
+5. 运行 Gin 后端：
+
+```bash
+go run ./cmd/server -addr :8080 -data data/uploads -top-k 3
+```
+
+后端当前提供两个接口：
+
+```bash
+curl http://localhost:8080/health
+```
+
+```bash
+curl -X POST http://localhost:8080/ask \
+  -H 'Content-Type: application/json' \
+  -d '{"question":"Redis 主从复制怎么回答？"}'
+```
+
+如果缺少必要配置，CLI 或后端会提示需要执行类似下面的命令：
 
 ```bash
 export OPENAI_API_KEY="your API key"
@@ -156,6 +178,8 @@ data/uploads/golang.md
 `internal/knowledge` 模块提供了一个最简单的关键词 Retriever：输入用户问题，按关键词命中数量给 chunk 打分，默认返回分数最高的前 3 个文档。
 
 `internal/rag` 模块负责把 Retriever 找到的 chunks 和用户问题组装成 Prompt，再交给 Eino ChatModel 生成回答。
+
+`cmd/server` 会在启动时读取 `data/uploads`，构建关键词 Retriever 和 RAG 服务，然后通过 Gin 暴露 HTTP API。当前后端版本暂不支持上传文件，新增笔记后需要重启服务重新加载。
 
 运行测试：
 
