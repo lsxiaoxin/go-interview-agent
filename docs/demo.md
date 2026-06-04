@@ -12,7 +12,8 @@ cp .env.example .env
 
 ```dotenv
 OPENAI_API_KEY=your-api-key
-OPENAI_MODEL=your-model
+OPENAI_MODEL=deepseek-v4-flash
+OPENAI_BASE_URL=https://api.deepseek.com
 ARK_API_KEY=your-ark-api-key
 ```
 

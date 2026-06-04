@@ -139,11 +139,14 @@ cp .env.example .env
 
 ```dotenv
 OPENAI_API_KEY=your-api-key
-OPENAI_MODEL=your-model
+OPENAI_MODEL=deepseek-v4-flash
+OPENAI_BASE_URL=https://api.deepseek.com
 ARK_API_KEY=your-ark-api-key
 ```
 
-如果使用 OpenAI-compatible 网关，再填写：
+项目使用 OpenAI-compatible ChatModel。上面示例使用 DeepSeek API；如需更强推理能力，可以把 `OPENAI_MODEL` 改为 `deepseek-v4-pro`。
+
+如果使用其他 OpenAI-compatible 网关，再修改：
 
 ```dotenv
 OPENAI_BASE_URL=your-openai-compatible-base-url
@@ -236,8 +239,8 @@ set +a
 
 ```bash
 export OPENAI_API_KEY="你的 API Key"
-export OPENAI_MODEL="你的模型名"
-export OPENAI_BASE_URL="你的模型接口地址，可选"
+export OPENAI_MODEL="deepseek-v4-flash"
+export OPENAI_BASE_URL="https://api.deepseek.com"
 
 export ARK_API_KEY="你的火山方舟 API Key"
 ```
@@ -449,7 +452,8 @@ GOCACHE=/tmp/go-build-cache go test ./internal/knowledge
 
 ```bash
 export OPENAI_API_KEY="your API key"
-export OPENAI_MODEL="your model name"
+export OPENAI_MODEL="deepseek-v4-flash"
+export OPENAI_BASE_URL="https://api.deepseek.com"
 export ARK_API_KEY="your Ark API key"
 ```
 
@@ -545,7 +549,8 @@ Redis 主从复制怎么回答？
 
 ```bash
 export OPENAI_API_KEY="your API key"
-export OPENAI_MODEL="your model name"
+export OPENAI_MODEL="deepseek-v4-flash"
+export OPENAI_BASE_URL="https://api.deepseek.com"
 export ARK_API_KEY="your Ark API key"
 ```
 

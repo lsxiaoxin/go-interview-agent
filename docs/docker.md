@@ -18,13 +18,15 @@ cp .env.example .env
 
 ```dotenv
 OPENAI_API_KEY=your-api-key
-OPENAI_MODEL=your-model
-OPENAI_BASE_URL=
+OPENAI_MODEL=deepseek-v4-flash
+OPENAI_BASE_URL=https://api.deepseek.com
 
 ARK_API_KEY=your-ark-api-key
 ARK_EMBEDDING_MODEL=ep-20260604165617-hwrkb
 ARK_EMBEDDING_URL=https://ark.cn-beijing.volces.com/api/v3/embeddings/multimodal
 ```
+
+如果需要更强推理能力，可以把 `OPENAI_MODEL` 改为 `deepseek-v4-pro`。
 
 启动完整项目：
 
