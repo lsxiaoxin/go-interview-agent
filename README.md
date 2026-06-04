@@ -8,7 +8,7 @@ GoInterviewAgent 是一个面向 Go 后端面试复习的 RAG 知识库助手。
 - 前端：独立 `front` 静态 SPA
 - 接口：`GET /health`、`POST /upload`、`POST /ask`
 - 知识库：本地 `data/uploads` Markdown / TXT 文件
-- 检索：内存向量 Retriever
+- 检索：Chroma 持久化向量 Retriever，保留内存向量模式
 - 回答：OpenAI-compatible ChatModel
 
 ## 功能
@@ -31,6 +31,7 @@ GoInterviewAgent 是一个面向 Go 后端面试复习的 RAG 知识库助手。
 - CloudWeGo Eino
 - OpenAI-compatible ChatModel
 - Volcengine Ark multimodal Embedding
+- Chroma vector database
 - Markdown / TXT
 - 本地文件存储
 
@@ -62,7 +63,7 @@ go-interview-agent/
 ├── internal/
 │   ├── document/          # 读取 .md/.txt，并切分成文档 chunks
 │   ├── handler/           # HTTP handler
-│   ├── knowledge/         # 内存向量检索器和关键词检索器
+│   ├── knowledge/         # Chroma/内存向量检索器和关键词检索器
 │   ├── llm/               # Eino ChatModel / Embedding 初始化
 │   ├── rag/               # RAG 问答流程
 │   └── server/            # Gin router 与 CORS 注册
@@ -78,7 +79,7 @@ go-interview-agent/
 data/uploads/*.md
 -> internal/document 加载并切分
 -> internal/llm 调用 Embedding 模型生成向量
--> internal/knowledge 按余弦相似度检索 top chunks
+-> internal/knowledge 写入 Chroma 并按向量相似度检索 top chunks
 -> internal/rag 组装问题和检索结果
 -> internal/llm 调用大模型
 -> cmd/server 暴露 HTTP API
@@ -124,19 +125,43 @@ export ARK_EMBEDDING_URL="你的火山方舟 Embedding endpoint"
 
 如果你已经设置的是 `APR_API_KEY`，项目也会兼容读取。
 
-3. 检查 ChatModel 和 Ark Embedding 是否能正常调用：
+3. 启动 Chroma：
+
+```bash
+docker run -d --rm --name go-interview-chroma \
+  -v ./chroma-data:/data \
+  -p 8000:8000 \
+  chromadb/chroma:1.5.3
+```
+
+后端默认连接：
+
+```bash
+export CHROMA_URL="http://localhost:8000"
+export CHROMA_COLLECTION="go_interview_agent"
+```
+
+`CHROMA_URL` 和 `CHROMA_COLLECTION` 都可以不设置，以上是默认值。
+
+4. 检查 ChatModel 和 Ark Embedding 是否能正常调用：
 
 ```bash
 go run ./cmd/model-check
 ```
 
-4. 启动后端：
+5. 启动后端：
 
 ```bash
 go run ./cmd/server -addr :8080 -data data/uploads -top-k 3
 ```
 
-5. 启动前端：
+默认使用 Chroma 持久化向量检索。只想临时使用内存向量检索时：
+
+```bash
+go run ./cmd/server -addr :8080 -data data/uploads -top-k 3 -retriever memory
+```
+
+6. 启动前端：
 
 ```bash
 cd front
@@ -218,18 +243,101 @@ curl -X POST http://localhost:8080/ask \
 
 ## 测试
 
-运行后端测试：
+### 后端自动化测试
+
+运行全部 Go 测试：
 
 ```bash
-go test ./...
+GOCACHE=/tmp/go-build-cache go test ./...
 ```
 
-运行前端测试：
+如果本机 Go build cache 可写，也可以直接运行 `go test ./...`。
+
+### Chroma 集成测试
+
+先启动 Chroma。临时测试建议把数据放到 `/tmp`，避免污染项目目录：
+
+```bash
+docker run -d --rm --name go-interview-chroma \
+  -v /tmp/go-interview-chroma-data:/data \
+  -p 8000:8000 \
+  chromadb/chroma:1.5.3
+```
+
+确认 Chroma 可访问：
+
+```bash
+curl http://localhost:8000/api/v2/heartbeat
+```
+
+运行 Chroma Retriever 集成测试：
+
+```bash
+CHROMA_INTEGRATION=1 CHROMA_URL=http://localhost:8000 \
+GOCACHE=/tmp/go-build-cache go test ./internal/knowledge
+```
+
+这个测试会创建临时 collection，验证向量写入、查询、按 source 替换文档，以及 `sources[].source` 元数据回填。
+
+### 后端 HTTP 冒烟测试
+
+需要先配置模型环境变量：
+
+```bash
+export OPENAI_API_KEY="your API key"
+export OPENAI_MODEL="your model name"
+export ARK_API_KEY="your Ark API key"
+```
+
+启动后端：
+
+```bash
+CHROMA_URL=http://localhost:8000 \
+GOCACHE=/tmp/go-build-cache go run ./cmd/server -addr :8080 -data data/uploads -top-k 3
+```
+
+另开一个终端测试健康检查：
+
+```bash
+curl http://localhost:8080/health
+```
+
+预期返回：
+
+```json
+{"status":"ok"}
+```
+
+测试问答：
+
+```bash
+curl -X POST http://localhost:8080/ask \
+  -H 'Content-Type: application/json' \
+  -d '{"question":"Redis 主从复制怎么回答？"}'
+```
+
+预期结果：
+
+- `answer` 返回面试回答
+- `sources` 至少包含 `data/uploads/redis.md`
+- `sources[].source` 不应为 `unknown`
+
+### 前端测试
 
 ```bash
 cd front
 npm test
 node --check app.js
+```
+
+### 停止测试服务
+
+后端和前端都可以在对应终端用 `Ctrl+C` 停止。
+
+停止 Chroma：
+
+```bash
+docker stop go-interview-chroma
 ```
 
 已验证的联调流程：
@@ -275,6 +383,8 @@ export ARK_API_KEY="your Ark API key"
 
 如果上传文件失败，确认文件后缀是 `.md` 或 `.txt`。
 
-当前向量索引只保存在内存中。服务启动时会从 `data/uploads` 重新构建索引；上传文件成功后会立即更新当前进程内索引。
+默认向量索引保存在 Chroma 中。服务启动时会读取 `data/uploads`，只对新增或内容变化的 chunk 重新 embedding；上传文件成功后会按 source 更新 Chroma 中对应 chunks。
+
+如果没有启动 Chroma，后端默认会启动失败。可以先启动 Chroma，或在后端启动参数中使用 `-retriever memory`。
 
 完整实现路线参考 [plan.md](./plan.md)。

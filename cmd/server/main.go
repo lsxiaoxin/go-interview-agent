@@ -13,13 +13,25 @@ import (
 	"go-interview-agent/internal/llm"
 	"go-interview-agent/internal/rag"
 	"go-interview-agent/internal/server"
+
+	"github.com/cloudwego/eino/components/embedding"
+	"github.com/cloudwego/eino/components/retriever"
+	"github.com/cloudwego/eino/schema"
 )
 
 const (
-	defaultAddr    = ":8080"
-	defaultDataDir = "data/uploads"
-	defaultTopK    = 3
+	defaultAddr          = ":8080"
+	defaultDataDir       = "data/uploads"
+	defaultTopK          = 3
+	defaultRetrieverMode = "chroma"
+	retrieverModeChroma  = "chroma"
+	retrieverModeMemory  = "memory"
 )
+
+type retrieverIndexer interface {
+	retriever.Retriever
+	ReplaceDocumentsBySource(ctx context.Context, source string, docs []*schema.Document) error
+}
 
 func main() {
 	log.SetFlags(0)
@@ -27,22 +39,27 @@ func main() {
 	addr := flag.String("addr", defaultAddr, "HTTP listen address")
 	dataDir := flag.String("data", defaultDataDir, "directory containing Markdown/TXT interview notes")
 	topK := flag.Int("top-k", defaultTopK, "number of retrieved chunks used for each answer")
+	retrieverMode := flag.String("retriever", defaultRetrieverMode, "retriever backend: chroma or memory")
 	flag.Parse()
 
-	if err := run(context.Background(), *addr, *dataDir, *topK); err != nil {
+	if err := run(context.Background(), *addr, *dataDir, *topK, *retrieverMode); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(ctx context.Context, addr string, dataDir string, topK int) error {
+func run(ctx context.Context, addr string, dataDir string, topK int, retrieverMode string) error {
 	addr = strings.TrimSpace(addr)
 	dataDir = strings.TrimSpace(dataDir)
+	retrieverMode = strings.ToLower(strings.TrimSpace(retrieverMode))
 
 	if addr == "" {
 		return fmt.Errorf("server address is required; use -addr to choose a listen address (default: %s)", defaultAddr)
 	}
 	if topK <= 0 {
 		return fmt.Errorf("invalid -top-k %d: value must be greater than 0", topK)
+	}
+	if err := validateRetrieverMode(retrieverMode); err != nil {
+		return err
 	}
 	if err := validateNotesDir(dataDir); err != nil {
 		return err
@@ -65,9 +82,9 @@ func run(ctx context.Context, addr string, dataDir string, topK int) error {
 		return err
 	}
 
-	retriever, err := knowledge.NewVectorRetriever(ctx, docs, embedder)
+	retriever, err := newRetriever(ctx, retrieverMode, docs, embedder)
 	if err != nil {
-		return fmt.Errorf("build vector retriever: %w", err)
+		return err
 	}
 	ragService, err := rag.NewService(rag.Config{
 		Retriever: retriever,
@@ -85,8 +102,40 @@ func run(ctx context.Context, addr string, dataDir string, topK int) error {
 	})
 
 	log.Printf("loaded %d chunks from %s", len(docs), dataDir)
+	log.Printf("retriever backend: %s", retrieverMode)
 	log.Printf("listening on %s", addr)
 	return router.Run(addr)
+}
+
+func newRetriever(ctx context.Context, mode string, docs []*schema.Document, embedder embedding.Embedder) (retrieverIndexer, error) {
+	switch mode {
+	case retrieverModeChroma:
+		r, err := knowledge.NewChromaRetriever(ctx, docs, embedder, knowledge.ChromaConfig{
+			URL:        os.Getenv("CHROMA_URL"),
+			Collection: os.Getenv("CHROMA_COLLECTION"),
+		})
+		if err != nil {
+			return nil, fmt.Errorf("build Chroma retriever: %w", err)
+		}
+		return r, nil
+	case retrieverModeMemory:
+		r, err := knowledge.NewVectorRetriever(ctx, docs, embedder)
+		if err != nil {
+			return nil, fmt.Errorf("build in-memory vector retriever: %w", err)
+		}
+		return r, nil
+	default:
+		return nil, fmt.Errorf("invalid -retriever %q: value must be %q or %q", mode, retrieverModeChroma, retrieverModeMemory)
+	}
+}
+
+func validateRetrieverMode(mode string) error {
+	switch mode {
+	case retrieverModeChroma, retrieverModeMemory:
+		return nil
+	default:
+		return fmt.Errorf("invalid -retriever %q: value must be %q or %q", mode, retrieverModeChroma, retrieverModeMemory)
+	}
 }
 
 func validateNotesDir(dataDir string) error {
