@@ -1,0 +1,58 @@
+services:
+  chroma:
+    build:
+      context: .
+      dockerfile: docker/chroma/Dockerfile
+      args:
+        CHROMA_IMAGE: ${CHROMA_IMAGE:-docker.m.daocloud.io/chromadb/chroma:1.5.3}
+    image: go-interview-agent-chroma:1.5.3
+    environment:
+      IS_PERSISTENT: "TRUE"
+      PERSIST_DIRECTORY: /data
+    ports:
+      - "${CHROMA_PORT:-8000}:8000"
+    volumes:
+      - ${CHROMA_DATA_DIR:-./chroma-data}:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/v2/heartbeat"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        GO_IMAGE: ${GO_IMAGE:-docker.m.daocloud.io/library/golang:1.26.3-bookworm}
+        RUNTIME_IMAGE: ${RUNTIME_IMAGE:-docker.m.daocloud.io/library/debian:bookworm-slim}
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      ARK_API_KEY: ${ARK_API_KEY:-}
+      APR_API_KEY: ${APR_API_KEY:-}
+      ARK_EMBEDDING_MODEL: ${ARK_EMBEDDING_MODEL:-ep-20260604165617-hwrkb}
+      ARK_EMBEDDING_URL: ${ARK_EMBEDDING_URL:-https://ark.cn-beijing.volces.com/api/v3/embeddings/multimodal}
+      CHROMA_URL: http://chroma:8000
+      CHROMA_COLLECTION: ${CHROMA_COLLECTION:-go_interview_agent}
+      GIN_MODE: release
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - ${UPLOAD_DIR:-./data/uploads}:/app/data/uploads
+    depends_on:
+      chroma:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./front
+      dockerfile: Dockerfile
+      args:
+        NGINX_IMAGE: ${NGINX_IMAGE:-docker.m.daocloud.io/library/nginx:1.27-alpine}
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      - backend

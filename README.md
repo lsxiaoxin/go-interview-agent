@@ -10,6 +10,7 @@ GoInterviewAgent 是一个面向 Go 后端面试复习的轻量 Agent 知识库�
 - 知识库：本地 `data/uploads` Markdown / TXT 文件
 - 检索：Chroma 持久化向量 Retriever，保留内存向量模式
 - Agent：OpenAI-compatible Tool Calling ChatModel + `search_interview_notes`
+- 部署：Docker Compose 一键启动前端、后端和 Chroma
 
 ## 功能
 
@@ -44,7 +45,8 @@ GoInterviewAgent 是一个面向 Go 后端面试复习的轻量 Agent 知识库�
 - CSS
 - JavaScript ES Modules
 - Node.js 内置测试框架
-- Python 静态文件服务
+- Python 本地静态文件服务
+- Nginx Docker 静态文件服务
 
 ## 项目结构
 
@@ -56,9 +58,16 @@ go-interview-agent/
 │   └── server/            # Gin 后端入口
 ├── data/
 │   └── uploads/           # 本地笔记目录，保留 redis/mysql/golang 示例
+├── docker/
+│   └── chroma/            # 带 curl 健康检查工具的 Chroma 镜像
 ├── docs/
+│   ├── architecture.md    # 架构说明
+│   ├── docker.md          # Docker 启动和排障
+│   ├── demo.md            # 演示脚本
+│   ├── verification.md    # 验证清单
 │   └── plan.md            # 实现路线归档
 ├── front/
+│   ├── Dockerfile         # 前端 Nginx 镜像
 │   ├── index.html         # 前端页面
 │   ├── styles.css         # 前端样式
 │   ├── app.js             # 前端交互逻辑
@@ -73,6 +82,9 @@ go-interview-agent/
 │   ├── llm/               # Eino ChatModel / Embedding 初始化
 │   ├── rag/               # 固定 RAG 流程与问答结果类型
 │   └── server/            # Gin router 与 CORS 注册
+├── Dockerfile             # 后端服务镜像
+├── docker-compose.yml     # 前端 + 后端 + Chroma 编排
+├── Makefile               # 常用开发和 Docker 命令
 ├── .env.example           # 环境变量模板
 ├── .gitignore
 ├── go.mod
@@ -109,7 +121,99 @@ search_interview_notes(query)
 - 最多执行一轮工具调用，避免复杂 Agent Loop。
 - 不做长期记忆、多轮对话记忆、聊天历史持久化和流式输出，重点展示 RAG 能力如何封装成 Tool。
 
-## 快速开始
+## Docker 一键启动
+
+推荐用 Docker Compose 启动完整项目。Compose 会启动：
+
+- `chroma`：向量数据库，宿主机端口 `8000`
+- `backend`：Go HTTP 服务，宿主机端口 `8080`
+- `frontend`：Nginx 静态前端，宿主机端口 `5173`
+
+1. 准备环境变量：
+
+```bash
+cp .env.example .env
+```
+
+填写 `.env` 中至少这几项：
+
+```dotenv
+OPENAI_API_KEY=your-api-key
+OPENAI_MODEL=your-model
+ARK_API_KEY=your-ark-api-key
+```
+
+如果使用 OpenAI-compatible 网关，再填写：
+
+```dotenv
+OPENAI_BASE_URL=your-openai-compatible-base-url
+```
+
+2. 启动：
+
+```bash
+docker compose up --build
+```
+
+也可以使用 Makefile：
+
+```bash
+make docker-up
+```
+
+Dockerfile 默认使用 DaoCloud 镜像代理拉取 Go、Debian、Nginx 和 Chroma 镜像，并在构建阶段使用 `GOPROXY=https://goproxy.cn,direct` 下载 Go 依赖。Chroma 会基于官方镜像补充 `curl`，用于 Docker healthcheck。
+
+如果需要切回 Docker Hub，可以覆盖镜像变量：
+
+```bash
+GO_IMAGE=golang:1.26.3-bookworm \
+RUNTIME_IMAGE=debian:bookworm-slim \
+NGINX_IMAGE=nginx:1.27-alpine \
+CHROMA_IMAGE=chromadb/chroma:1.5.3 \
+docker compose up --build
+```
+
+3. 访问：
+
+```text
+前端：http://localhost:5173
+后端：http://localhost:8080
+Chroma：http://localhost:8000
+```
+
+端口可以在 `.env` 中覆盖：
+
+```dotenv
+FRONTEND_PORT=5173
+BACKEND_PORT=8080
+CHROMA_PORT=8000
+```
+
+前端默认连接 `http://localhost:8080`。如果后端地址不同，可以在页面左侧的 API 地址输入框中修改。
+
+Compose 会持久化两个目录：
+
+```text
+data/uploads    # 上传和示例笔记
+chroma-data     # Chroma 向量库数据
+```
+
+数据目录也可以在 `.env` 中覆盖：
+
+```dotenv
+UPLOAD_DIR=./data/uploads
+CHROMA_DATA_DIR=./chroma-data
+```
+
+停止服务：
+
+```bash
+docker compose down
+```
+
+更多 Docker 命令和排障见 [docs/docker.md](./docs/docker.md)。
+
+## 本地开发启动
 
 1. 整理 Go 依赖：
 
@@ -216,6 +320,26 @@ http://localhost:8080
 
 如果后端地址不同，可以在前端页面左侧的 API 地址输入框中修改。
 
+## 常用 Make 命令
+
+```bash
+make test          # 后端和前端测试
+make test-go       # Go 测试
+make test-front    # 前端测试和 JS 语法检查
+make model-check   # 检查 ChatModel 和 Ark Embedding
+make server        # 启动后端
+make front         # 启动前端静态服务
+make docker-up     # Docker Compose 启动完整项目
+make docker-logs   # 查看 Compose 日志
+make docker-down   # 停止 Compose 服务
+```
+
+`make server` 可通过变量覆盖默认参数：
+
+```bash
+make server SERVER_ADDR=:8081 DATA_DIR=data/uploads TOP_K=5 RETRIEVER=memory
+```
+
 ## CLI 问答
 
 也可以直接使用命令行版本：
@@ -276,6 +400,12 @@ curl -X POST http://localhost:8080/ask \
 ```
 
 ## 测试
+
+推荐直接运行：
+
+```bash
+make test
+```
 
 ### 后端自动化测试
 
@@ -364,6 +494,12 @@ npm test
 node --check app.js
 ```
 
+或运行：
+
+```bash
+make test-front
+```
+
 ### 停止测试服务
 
 后端和前端都可以在对应终端用 `Ctrl+C` 停止。
@@ -421,4 +557,18 @@ export ARK_API_KEY="your Ark API key"
 
 如果没有启动 Chroma，后端默认会启动失败。可以先启动 Chroma，或在后端启动参数中使用 `-retriever memory`。
 
-完整实现路线参考 [docs/plan.md](./docs/plan.md)。
+Docker 启动时如果后端反复退出，优先查看日志：
+
+```bash
+docker compose logs -f backend
+```
+
+常见原因是 `.env` 缺少 `OPENAI_API_KEY`、`OPENAI_MODEL` 或 `ARK_API_KEY`。
+
+## 更多文档
+
+- [架构说明](./docs/architecture.md)
+- [Docker 启动说明](./docs/docker.md)
+- [演示脚本](./docs/demo.md)
+- [验证清单](./docs/verification.md)
+- [实现路线归档](./docs/plan.md)
