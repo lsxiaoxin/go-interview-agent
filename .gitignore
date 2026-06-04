@@ -34,6 +34,7 @@ pnpm-debug.log*
 /chroma-data/
 /data/chunks.json
 /data/uploads/*
+data/uploads/
 !/data/uploads/golang.md
 !/data/uploads/mysql.md
 !/data/uploads/redis.md
