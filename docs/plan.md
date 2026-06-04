@@ -816,7 +816,7 @@ Agent 流程：
 我要用 Go + Eino 做一个 Go 后端面试知识库助手，项目名 GoInterviewAgent。
 我是以学习 Agent / RAG / Eino 工程实践为目的，不追求一次性做成大而全的项目。
 
-请你按照 plan.md 分阶段实现，先做第一阶段 CLI 最小可运行版本。
+请你按照本计划分阶段实现，先做第一阶段 CLI 最小可运行版本。
 
 第一阶段目标：
 1. 读取 data/uploads 下的 md/txt 笔记。

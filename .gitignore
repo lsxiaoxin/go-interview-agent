@@ -2,34 +2,56 @@
 /bin/
 /build/
 /dist/
+/go-interview-agent
+/cli
+/server
+/model-check
 *.exe
 *.dll
 *.so
 *.dylib
 *.test
 
-# Go test and coverage output
+# Go test, coverage, and profiles
 coverage.out
 coverage.txt
+coverage.html
 *.coverprofile
 *.prof
+*.out
+
+# Frontend dependencies and generated output
+front/node_modules/
+front/coverage/
+front/.cache/
+front/.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
 # Local runtime data
-/data/uploads/*
-!/data/uploads/redis.md
-!/data/uploads/mysql.md
-!/data/uploads/golang.md
+/chroma-data/
 /data/chunks.json
+/data/uploads/*
+!/data/uploads/golang.md
+!/data/uploads/mysql.md
+!/data/uploads/redis.md
 /tmp/
+/.cache/
+/.tmp/
 *.log
 
 # Environment and secrets
 .env
 .env.*
 !.env.example
+*.key
+*.pem
 
 # Editor and OS files
 .DS_Store
+Thumbs.db
 .idea/
 .vscode/
 

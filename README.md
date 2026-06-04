@@ -52,7 +52,9 @@ go-interview-agent/
 │   ├── model-check/       # 模型连通性检查命令
 │   └── server/            # Gin 后端入口
 ├── data/
-│   └── uploads/           # 本地笔记目录
+│   └── uploads/           # 本地笔记目录，保留 redis/mysql/golang 示例
+├── docs/
+│   └── plan.md            # 实现路线归档
 ├── front/
 │   ├── index.html         # 前端页面
 │   ├── styles.css         # 前端样式
@@ -67,7 +69,8 @@ go-interview-agent/
 │   ├── llm/               # Eino ChatModel / Embedding 初始化
 │   ├── rag/               # RAG 问答流程
 │   └── server/            # Gin router 与 CORS 注册
-├── plan.md
+├── .env.example           # 环境变量模板
+├── .gitignore
 ├── go.mod
 ├── go.sum
 └── README.md
@@ -95,6 +98,17 @@ go mod tidy
 ```
 
 2. 配置模型：
+
+可以直接导出环境变量，也可以参考 `.env.example` 创建本地 `.env`。项目不会自动读取 `.env`，使用前需要在当前 shell 加载：
+
+```bash
+cp .env.example .env
+set -a
+source .env
+set +a
+```
+
+直接导出环境变量：
 
 ```bash
 export OPENAI_API_KEY="你的 API Key"
@@ -387,4 +401,4 @@ export ARK_API_KEY="your Ark API key"
 
 如果没有启动 Chroma，后端默认会启动失败。可以先启动 Chroma，或在后端启动参数中使用 `-retriever memory`。
 
-完整实现路线参考 [plan.md](./plan.md)。
+完整实现路线参考 [docs/plan.md](./docs/plan.md)。
