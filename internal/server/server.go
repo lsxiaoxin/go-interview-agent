@@ -4,14 +4,13 @@ import (
 	"net/http"
 
 	"go-interview-agent/internal/handler"
-	"go-interview-agent/internal/knowledge"
 
 	"github.com/gin-gonic/gin"
 )
 
 type Config struct {
 	RAGService handler.RAGService
-	Retriever  *knowledge.SimpleRetriever
+	Indexer    handler.DocumentIndexer
 	UploadDir  string
 }
 
@@ -21,7 +20,7 @@ func NewRouter(cfg Config) *gin.Engine {
 
 	router.GET("/health", handler.Health)
 	router.POST("/ask", handler.NewAskHandler(cfg.RAGService).Ask)
-	router.POST("/upload", handler.NewUploadHandler(cfg.UploadDir, cfg.Retriever).Upload)
+	router.POST("/upload", handler.NewUploadHandler(cfg.UploadDir, cfg.Indexer).Upload)
 
 	return router
 }

@@ -118,7 +118,7 @@ func buildContext(docs []*schema.Document) string {
 			source = "unknown"
 		}
 
-		fmt.Fprintf(&b, "[%d] source=%s score=%.0f id=%s\n", i+1, source, doc.Score(), doc.ID)
+		fmt.Fprintf(&b, "[%d] source=%s score=%.3f id=%s\n", i+1, source, doc.Score(), doc.ID)
 		b.WriteString(strings.TrimSpace(doc.Content))
 		b.WriteString("\n\n")
 	}

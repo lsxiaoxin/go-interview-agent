@@ -1,20 +1,25 @@
 package handler
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"path/filepath"
 	"strings"
 
 	"go-interview-agent/internal/document"
-	"go-interview-agent/internal/knowledge"
 
+	"github.com/cloudwego/eino/schema"
 	"github.com/gin-gonic/gin"
 )
 
+type DocumentIndexer interface {
+	ReplaceDocumentsBySource(ctx context.Context, source string, docs []*schema.Document) error
+}
+
 type UploadHandler struct {
 	uploadDir string
-	retriever *knowledge.SimpleRetriever
+	indexer   DocumentIndexer
 }
 
 type UploadResponse struct {
@@ -23,15 +28,15 @@ type UploadResponse struct {
 	Chunks   int    `json:"chunks"`
 }
 
-func NewUploadHandler(uploadDir string, retriever *knowledge.SimpleRetriever) *UploadHandler {
+func NewUploadHandler(uploadDir string, indexer DocumentIndexer) *UploadHandler {
 	return &UploadHandler{
 		uploadDir: uploadDir,
-		retriever: retriever,
+		indexer:   indexer,
 	}
 }
 
 func (h *UploadHandler) Upload(c *gin.Context) {
-	if h.retriever == nil {
+	if h.indexer == nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error": "retriever is not configured",
 		})
@@ -82,7 +87,12 @@ func (h *UploadHandler) Upload(c *gin.Context) {
 		return
 	}
 
-	h.retriever.ReplaceDocumentsBySource(path, docs)
+	if err := h.indexer.ReplaceDocumentsBySource(c.Request.Context(), path, docs); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": fmt.Sprintf("index uploaded file: %v", err),
+		})
+		return
+	}
 
 	c.JSON(http.StatusOK, UploadResponse{
 		Message:  "upload success",

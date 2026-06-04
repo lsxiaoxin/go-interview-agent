@@ -23,7 +23,7 @@ func TestNewRouterRegistersRoutes(t *testing.T) {
 		RAGService: &fakeRAGService{
 			result: &rag.Result{Answer: "ok"},
 		},
-		Retriever: retriever,
+		Indexer:   retriever,
 		UploadDir: t.TempDir(),
 	})
 
@@ -73,7 +73,7 @@ func TestNewRouterHandlesCorsPreflight(t *testing.T) {
 		RAGService: &fakeRAGService{
 			result: &rag.Result{Answer: "ok"},
 		},
-		Retriever: knowledge.NewSimpleRetriever(nil),
+		Indexer:   knowledge.NewSimpleRetriever(nil),
 		UploadDir: t.TempDir(),
 	})
 

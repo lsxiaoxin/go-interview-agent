@@ -58,8 +58,15 @@ func run(ctx context.Context, in io.Reader, out io.Writer, dataDir string, topK 
 	if err != nil {
 		return err
 	}
+	embedder, err := llm.NewEmbeddingFromEnv(ctx)
+	if err != nil {
+		return err
+	}
 
-	r := knowledge.NewSimpleRetriever(docs)
+	r, err := knowledge.NewVectorRetriever(ctx, docs, embedder)
+	if err != nil {
+		return fmt.Errorf("build vector retriever: %w", err)
+	}
 	ragService, err := rag.NewService(rag.Config{
 		Retriever: r,
 		Model:     chatModel,
@@ -152,6 +159,6 @@ func printSources(out io.Writer, sources []*schema.Document) {
 			sourcePath = "unknown"
 		}
 
-		fmt.Fprintf(out, "%d. %s score=%.0f id=%s\n", i+1, sourcePath, source.Score(), source.ID)
+		fmt.Fprintf(out, "%d. %s score=%.3f id=%s\n", i+1, sourcePath, source.Score(), source.ID)
 	}
 }

@@ -39,12 +39,19 @@ func (r *SimpleRetriever) AddDocuments(docs []*schema.Document) {
 }
 
 // ReplaceDocumentsBySource removes documents from source and appends the new docs.
-func (r *SimpleRetriever) ReplaceDocumentsBySource(source string, docs []*schema.Document) {
+func (r *SimpleRetriever) ReplaceDocumentsBySource(ctx context.Context, source string, docs []*schema.Document) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	kept := make([]*schema.Document, 0, len(r.docs)+len(docs))
 	for _, doc := range r.docs {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if doc == nil {
 			continue
 		}
@@ -56,6 +63,7 @@ func (r *SimpleRetriever) ReplaceDocumentsBySource(source string, docs []*schema
 
 	kept = append(kept, docs...)
 	r.docs = kept
+	return nil
 }
 
 // Documents returns a snapshot of the current documents.

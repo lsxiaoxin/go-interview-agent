@@ -695,7 +695,7 @@ file: redis.md
 
 ---
 
-### 8.2 增强二：向量检索
+### 8.2 增强二：向量检索（已实现内存版）
 
 当前问题：
 
@@ -724,8 +724,17 @@ file: redis.md
 学习顺序：
 
 ```text
-先做内存向量检索
+先做内存向量检索（已完成）
 再接 Milvus / Elasticsearch / VikingDB
+```
+
+当前实现：
+
+```text
+启动时使用火山方舟 Ark multimodal embeddings 将 chunks 转成向量
+提问时将用户问题转成向量
+使用余弦相似度返回 topK chunks
+上传新笔记后立即更新当前进程内向量索引
 ```
 
 ---
@@ -1042,8 +1051,8 @@ Milvus / Elasticsearch / VikingDB 都会增加环境复杂度。
 
 ```text
 [ ] 支持 chunks.json 持久化
-[ ] 支持 Embedding
-[ ] 支持向量检索
+[x] 支持 Embedding
+[x] 支持向量检索
 [ ] 支持流式输出
 [ ] 支持多轮对话
 [ ] 检索能力被封装成 Tool
@@ -1058,4 +1067,3 @@ Milvus / Elasticsearch / VikingDB 都会增加环境复杂度。
 - Eino Ext GitHub：https://github.com/cloudwego/eino-ext
 - Eino Examples：https://github.com/cloudwego/eino-examples
 - Retriever Guide：https://www.cloudwego.io/docs/eino/core_modules/components/retriever_guide/
-

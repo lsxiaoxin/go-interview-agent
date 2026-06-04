@@ -2,6 +2,8 @@ package handler
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +13,7 @@ import (
 
 	"go-interview-agent/internal/knowledge"
 
+	"github.com/cloudwego/eino/schema"
 	"github.com/gin-gonic/gin"
 )
 
@@ -83,6 +86,21 @@ func TestUploadRequiresFileField(t *testing.T) {
 	}
 }
 
+func TestUploadReturnsServerErrorWhenIndexingFails(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.POST("/upload", NewUploadHandler(t.TempDir(), &failingIndexer{err: errors.New("embed failed")}).Upload)
+
+	resp := performUpload(t, router, "redis.md", "# Redis\n\nRedis 主从复制。")
+
+	if resp.Code != http.StatusInternalServerError {
+		t.Fatalf("expected status 500, got %d", resp.Code)
+	}
+	if !strings.Contains(resp.Body.String(), "index uploaded file") {
+		t.Fatalf("expected indexing error, got %s", resp.Body.String())
+	}
+}
+
 func performUpload(t *testing.T, router *gin.Engine, filename string, content string) *httptest.ResponseRecorder {
 	t.Helper()
 
@@ -104,4 +122,12 @@ func performUpload(t *testing.T, router *gin.Engine, filename string, content st
 	resp := httptest.NewRecorder()
 	router.ServeHTTP(resp, req)
 	return resp
+}
+
+type failingIndexer struct {
+	err error
+}
+
+func (i *failingIndexer) ReplaceDocumentsBySource(context.Context, string, []*schema.Document) error {
+	return i.err
 }

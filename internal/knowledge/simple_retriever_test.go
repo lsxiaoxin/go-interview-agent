@@ -97,9 +97,11 @@ func TestSimpleRetrieverReplaceDocumentsBySource(t *testing.T) {
 		newTestDocWithSource("mysql", "MySQL 索引", "mysql.md"),
 	})
 
-	r.ReplaceDocumentsBySource("redis.md", []*schema.Document{
+	if err := r.ReplaceDocumentsBySource(context.Background(), "redis.md", []*schema.Document{
 		newTestDocWithSource("redis-new", "Redis 新内容", "redis.md"),
-	})
+	}); err != nil {
+		t.Fatalf("ReplaceDocumentsBySource returned error: %v", err)
+	}
 
 	docs := r.Documents()
 	if len(docs) != 2 {

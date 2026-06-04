@@ -60,8 +60,15 @@ func run(ctx context.Context, addr string, dataDir string, topK int) error {
 	if err != nil {
 		return err
 	}
+	embedder, err := llm.NewEmbeddingFromEnv(ctx)
+	if err != nil {
+		return err
+	}
 
-	retriever := knowledge.NewSimpleRetriever(docs)
+	retriever, err := knowledge.NewVectorRetriever(ctx, docs, embedder)
+	if err != nil {
+		return fmt.Errorf("build vector retriever: %w", err)
+	}
 	ragService, err := rag.NewService(rag.Config{
 		Retriever: retriever,
 		Model:     chatModel,
@@ -73,7 +80,7 @@ func run(ctx context.Context, addr string, dataDir string, topK int) error {
 
 	router := server.NewRouter(server.Config{
 		RAGService: ragService,
-		Retriever:  retriever,
+		Indexer:    retriever,
 		UploadDir:  dataDir,
 	})
 

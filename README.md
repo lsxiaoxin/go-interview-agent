@@ -1,6 +1,6 @@
 # go-interview-agent
 
-GoInterviewAgent 是一个面向 Go 后端面试复习的 RAG 知识库助手。项目支持导入 Markdown / TXT 面试笔记，后端完成文档切分、关键词检索、Prompt 组织和大模型调用，前端提供独立的上传与问答工作台。
+GoInterviewAgent 是一个面向 Go 后端面试复习的 RAG 知识库助手。项目支持导入 Markdown / TXT 面试笔记，后端完成文档切分、向量检索、Prompt 组织和大模型调用，前端提供独立的上传与问答工作台。
 
 当前已经实现前后端分离：
 
@@ -8,14 +8,15 @@ GoInterviewAgent 是一个面向 Go 后端面试复习的 RAG 知识库助手。
 - 前端：独立 `front` 静态 SPA
 - 接口：`GET /health`、`POST /upload`、`POST /ask`
 - 知识库：本地 `data/uploads` Markdown / TXT 文件
-- 检索：简单关键词 Retriever
+- 检索：内存向量 Retriever
 - 回答：OpenAI-compatible ChatModel
 
 ## 功能
 
 - 读取本地 Markdown / TXT 面试笔记
 - 将笔记按段落切分为 chunks
-- 根据用户问题检索相关 chunks
+- 使用 Embedding 将 chunks 转成向量
+- 根据用户问题向量检索相关 chunks
 - 调用大模型生成适合面试表达的回答
 - 返回回答引用来源 `sources`
 - 支持 HTTP 上传笔记并立即加入当前进程内检索器
@@ -29,6 +30,7 @@ GoInterviewAgent 是一个面向 Go 后端面试复习的 RAG 知识库助手。
 - Gin
 - CloudWeGo Eino
 - OpenAI-compatible ChatModel
+- Volcengine Ark multimodal Embedding
 - Markdown / TXT
 - 本地文件存储
 
@@ -60,8 +62,8 @@ go-interview-agent/
 ├── internal/
 │   ├── document/          # 读取 .md/.txt，并切分成文档 chunks
 │   ├── handler/           # HTTP handler
-│   ├── knowledge/         # SimpleRetriever 关键词检索器
-│   ├── llm/               # Eino ChatModel 初始化
+│   ├── knowledge/         # 内存向量检索器和关键词检索器
+│   ├── llm/               # Eino ChatModel / Embedding 初始化
 │   ├── rag/               # RAG 问答流程
 │   └── server/            # Gin router 与 CORS 注册
 ├── plan.md
@@ -75,7 +77,8 @@ go-interview-agent/
 ```text
 data/uploads/*.md
 -> internal/document 加载并切分
--> internal/knowledge 按关键词检索 top chunks
+-> internal/llm 调用 Embedding 模型生成向量
+-> internal/knowledge 按余弦相似度检索 top chunks
 -> internal/rag 组装问题和检索结果
 -> internal/llm 调用大模型
 -> cmd/server 暴露 HTTP API
@@ -90,15 +93,38 @@ data/uploads/*.md
 go mod tidy
 ```
 
-2. 配置 OpenAI-compatible 模型：
+2. 配置模型：
 
 ```bash
 export OPENAI_API_KEY="你的 API Key"
 export OPENAI_MODEL="你的模型名"
 export OPENAI_BASE_URL="你的模型接口地址，可选"
+
+export ARK_API_KEY="你的火山方舟 API Key"
 ```
 
-3. 检查大模型是否能正常调用：
+Embedding 默认使用火山方舟 endpoint：
+
+```text
+https://ark.cn-beijing.volces.com/api/v3/embeddings/multimodal
+```
+
+默认模型：
+
+```text
+ep-20260604165617-hwrkb
+```
+
+也可以覆盖：
+
+```bash
+export ARK_EMBEDDING_MODEL="你的火山方舟 Embedding 模型"
+export ARK_EMBEDDING_URL="你的火山方舟 Embedding endpoint"
+```
+
+如果你已经设置的是 `APR_API_KEY`，项目也会兼容读取。
+
+3. 检查 ChatModel 和 Ark Embedding 是否能正常调用：
 
 ```bash
 go run ./cmd/model-check
@@ -242,10 +268,13 @@ Redis 主从复制怎么回答？
 ```bash
 export OPENAI_API_KEY="your API key"
 export OPENAI_MODEL="your model name"
+export ARK_API_KEY="your Ark API key"
 ```
 
 如果前端显示连接失败，先确认后端已经启动，并检查页面左侧 API 地址是否指向后端地址。
 
 如果上传文件失败，确认文件后缀是 `.md` 或 `.txt`。
+
+当前向量索引只保存在内存中。服务启动时会从 `data/uploads` 重新构建索引；上传文件成功后会立即更新当前进程内索引。
 
 完整实现路线参考 [plan.md](./plan.md)。
