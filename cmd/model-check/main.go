@@ -14,6 +14,8 @@ import (
 )
 
 func main() {
+	log.SetFlags(0)
+
 	question := strings.TrimSpace(strings.Join(os.Args[1:], " "))
 	if question == "" {
 		question = "请用一句话解释 Redis 主从复制。"

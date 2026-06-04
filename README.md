@@ -76,13 +76,13 @@ data/uploads/*.md
 
 ## 快速开始
 
-确认依赖：
+1. 整理依赖：
 
 ```bash
 go mod tidy
 ```
 
-配置 OpenAI-compatible 模型：
+2. 配置 OpenAI-compatible 模型：
 
 ```bash
 export OPENAI_API_KEY="你的 API Key"
@@ -90,10 +90,22 @@ export OPENAI_MODEL="你的模型名"
 export OPENAI_BASE_URL="你的模型接口地址，可选"
 ```
 
-运行 CLI 问答：
+3. 检查大模型是否能正常调用：
+
+```bash
+go run ./cmd/model-check
+```
+
+4. 运行 CLI 问答：
 
 ```bash
 go run ./cmd/cli
+```
+
+默认会读取本地笔记目录：
+
+```text
+data/uploads
 ```
 
 也可以指定笔记目录和检索数量：
@@ -102,17 +114,34 @@ go run ./cmd/cli
 go run ./cmd/cli -data data/uploads -top-k 3
 ```
 
-可选：单独检查一次大模型调用：
+如果缺少必要配置，CLI 会提示需要执行类似下面的命令：
 
 ```bash
-go run ./cmd/model-check
+export OPENAI_API_KEY="your API key"
+export OPENAI_MODEL="your model name"
 ```
 
-`model-check` 也可以直接把问题作为命令行参数传入：
+## 真实运行验收
+
+确认环境变量配置完成后，可以用样例笔记做一次验收。
+
+问题：
 
 ```bash
-go run ./cmd/model-check "请用一句话解释 Redis 主从复制"
+go run ./cmd/cli
 ```
+
+然后输入：
+
+```text
+Redis 主从复制怎么回答？
+```
+
+预期结果：
+
+- answer 应围绕全量同步、增量同步、断线重连、replication id 和 offset 等内容回答。
+- sources 至少应包含 `data/uploads/redis.md`。
+- 如果笔记目录不存在，可以用 `-data` 指定目录；如果目录里没有 `.md/.txt` 文件，CLI 会提示放入 Markdown/TXT 笔记。
 
 当前已准备本地笔记样例：
 

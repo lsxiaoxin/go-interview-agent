@@ -35,10 +35,10 @@ func NewChatModel(ctx context.Context, cfg Config) (*openai.ChatModel, error) {
 	cfg.BaseURL = strings.TrimSpace(cfg.BaseURL)
 
 	if cfg.APIKey == "" {
-		return nil, fmt.Errorf("missing OPENAI_API_KEY")
+		return nil, fmt.Errorf("missing OPENAI_API_KEY; run: export OPENAI_API_KEY=\"your API key\"")
 	}
 	if cfg.Model == "" {
-		return nil, fmt.Errorf("missing OPENAI_MODEL")
+		return nil, fmt.Errorf("missing OPENAI_MODEL; run: export OPENAI_MODEL=\"your model name\"")
 	}
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = 60 * time.Second

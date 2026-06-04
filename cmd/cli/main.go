@@ -26,6 +26,8 @@ const (
 )
 
 func main() {
+	log.SetFlags(0)
+
 	dataDir := flag.String("data", defaultDataDir, "directory containing Markdown/TXT interview notes")
 	topK := flag.Int("top-k", defaultTopK, "number of retrieved chunks used for each answer")
 	flag.Parse()
@@ -36,12 +38,20 @@ func main() {
 }
 
 func run(ctx context.Context, in io.Reader, out io.Writer, dataDir string, topK int) error {
+	dataDir = strings.TrimSpace(dataDir)
+	if topK <= 0 {
+		return fmt.Errorf("invalid -top-k %d: value must be greater than 0", topK)
+	}
+	if err := validateNotesDir(dataDir); err != nil {
+		return err
+	}
+
 	docs, err := document.LoadDir(dataDir)
 	if err != nil {
-		return fmt.Errorf("load notes from %s: %w", dataDir, err)
+		return fmt.Errorf("failed to read notes directory %q; use -data to choose a Markdown/TXT notes directory (default: %s): %w", dataDir, defaultDataDir, err)
 	}
 	if len(docs) == 0 {
-		return fmt.Errorf("no Markdown/TXT notes found in %s", dataDir)
+		return fmt.Errorf("no Markdown/TXT notes found in %q; put .md or .txt files in this directory, or use -data to choose another directory (default: %s)", dataDir, defaultDataDir)
 	}
 
 	chatModel, err := llm.NewChatModelFromEnv(ctx)
@@ -95,6 +105,22 @@ func run(ctx context.Context, in io.Reader, out io.Writer, dataDir string, topK 
 
 	if err := scanner.Err(); err != nil {
 		return fmt.Errorf("read question: %w", err)
+	}
+
+	return nil
+}
+
+func validateNotesDir(dataDir string) error {
+	if dataDir == "" {
+		return fmt.Errorf("notes directory is required; use -data to choose a Markdown/TXT notes directory (default: %s)", defaultDataDir)
+	}
+
+	info, err := os.Stat(dataDir)
+	if err != nil {
+		return fmt.Errorf("cannot access notes directory %q; use -data to choose a Markdown/TXT notes directory (default: %s): %w", dataDir, defaultDataDir, err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("notes path %q is not a directory; use -data to choose a Markdown/TXT notes directory (default: %s)", dataDir, defaultDataDir)
 	}
 
 	return nil
